@@ -1,5 +1,19 @@
 # 蜜蜂记账(BeeCount) &nbsp; [English](README_EN.md)
 
+## 📌 二次开发声明
+
+> 本仓库基于蜜蜂记账 BeeCount 进行二次开发，用于个人日常记账，源码公开，供非商业使用。感谢原作者 sunxiao（@TNT-Likely）及所有贡献者。[上游项目 TNT-Likely/BeeCount](https://github.com/TNT-Likely/BeeCount)
+>
+> **计划改进方向**
+>
+> - **界面与交互（UI）**　理顺常用页面的布局和操作路径，让日常记账和查账更顺手。
+> - **分类管理**　改善收支分类的查找、编辑与整理体验。
+> - **数据统计**　改善收支汇总、分类占比和趋势图表的呈现与筛选。
+>
+> 本仓库遵循《BeeCount 软件许可协议》v1.0，保留上游版权声明和许可文本。[查看许可证](LICENSE)
+
+---
+
 <div align="center">
 
 ![GitHub stars](https://img.shields.io/github/stars/TNT-Likely/BeeCount?style=social)

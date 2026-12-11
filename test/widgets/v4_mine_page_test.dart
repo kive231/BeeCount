@@ -8,6 +8,8 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/main/mine_page.dart';
 import 'package:beecount/pages/main/mine/bindings/mine_cloud.dart';
+import 'package:beecount/pages/shared/navigation/ledger_tab_bar.dart';
+import 'package:beecount/pages/shared/navigation/ledger_tab_pages.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/github_star_provider.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -38,7 +40,6 @@ void main() {
     final manifest =
         jsonDecode(await rootBundle.loadString('AssetManifest.json')) as Map;
     for (final name in [
-      'Settings2',
       'Sparkles',
       'Database',
       'Clock',
@@ -147,9 +148,9 @@ void main() {
                 ? const MinePage()
                 : Scaffold(
                     extendBody: true,
-                    body: const MinePage(),
-                    bottomNavigationBar:
-                        SizedBox(key: const ValueKey('test-floating-navigation'), height: 56 + 12 + navigationSafeArea, child: const ColoredBox(color: Colors.black))))));
+                    body:
+                        const LedgerTabPages(index: 0, pages: [MinePage()], navigationOverlap: LedgerTabBar.barHeight / 2),
+                    bottomNavigationBar: SizedBox(key: const ValueKey('test-floating-navigation'), height: LedgerTabBar.barHeight + LedgerTabBar.bottomInset(navigationSafeArea), child: const ColoredBox(color: Colors.black))))));
     await tester.pumpAndSettle();
   }
 
@@ -228,6 +229,11 @@ void main() {
     expect(balance.count, '2');
     expect(balance.days, '2');
     final l = AppLocalizations.of(tester.element(find.byType(MinePage)));
+    expect(
+        find.descendant(
+            of: find.byType(BeePageHeader),
+            matching: find.byType(BeeIconButton)),
+        findsNothing);
     expect(balance.daysLabel, l.sharePosterUnitDay);
     expect(balance.countLabel, l.sharePosterUnitCount);
     expect(balance.currencyLabel, 'CNY');

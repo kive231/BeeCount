@@ -221,11 +221,20 @@ void main() {
       expect(rect.center.dy, closeTo(28, .001));
       expect(rect.height, 56);
       expect(rect.width, closeTo(unitWidth * (i == 0 ? 1.75 : 1), .001));
-      final label = t.widget<Text>(
-          find.descendant(of: target, matching: find.text(labels[i])));
-      expect(label.style?.fontSize, 12);
-      expect(
-          label.style?.fontWeight, i == 0 ? FontWeight.w600 : FontWeight.w400);
+      final label = find.descendant(of: target, matching: find.text(labels[i]));
+      final labelClip =
+          find.descendant(of: target, matching: find.byType(ClipRect));
+      final labelFade =
+          find.descendant(of: labelClip, matching: find.byType(Opacity));
+      expect(t.widget<Opacity>(labelFade).opacity, i == 0 ? 1 : 0);
+      if (i == 0) {
+        final style = t.widget<Text>(label).style;
+        expect(style?.fontSize, 12);
+        expect(style?.fontWeight, FontWeight.w600);
+        expect(t.getSize(labelClip).width, greaterThan(0));
+      } else {
+        expect(t.getSize(labelClip).width, 0);
+      }
     }
     regions.add(recordInset & recordBox.size);
     return regions;

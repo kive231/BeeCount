@@ -26,21 +26,21 @@ class _LedgerTabPagesState extends State<LedgerTabPages>
     duration: const Duration(milliseconds: 220),
     value: 1,
   );
-  bool _reduceMotion = false;
   double _startOffset = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
-    if (_reduceMotion) _motion.value = 1;
+    if (MediaQuery.disableAnimationsOf(context)) _motion.value = 1;
   }
 
   @override
   void didUpdateWidget(covariant LedgerTabPages oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.index == widget.index || _reduceMotion) return;
+    if (oldWidget.index == widget.index ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return;
+    }
     final direction = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
     _startOffset =
         widget.index > oldWidget.index ? 8.0 * direction : -8.0 * direction;

@@ -14,6 +14,7 @@ void main() {
     WidgetTester tester,
     ValueNotifier<int> index, {
     bool reduceMotion = false,
+    bool accessibleNavigation = false,
     VoidCallback? onRecord,
     GestureLongPressStartCallback? onRecordHold,
     double safeArea = 0,
@@ -41,6 +42,7 @@ void main() {
           return MediaQuery(
             data: MediaQuery.of(context).copyWith(
               disableAnimations: reduceMotion,
+              accessibleNavigation: accessibleNavigation,
             ),
             child: ValueListenableBuilder<int>(
               valueListenable: index,
@@ -75,13 +77,23 @@ void main() {
         matching: find.byType(type),
       );
 
-  Finder inDock(Type type) => find.descendant(
-        of: find.byType(LedgerTabBar),
-        matching: find.byType(type),
-      );
-
   Finder tab(int index) => find.byKey(ValueKey('ledger-tab-$index'));
   final record = find.byKey(const ValueKey('ledger-record'));
+
+  Finder inTab(int index, Type type) =>
+      find.descendant(of: tab(index), matching: find.byType(type));
+
+  double labelOpacity(WidgetTester t, int index) =>
+      t.widget<Opacity>(inTab(index, Opacity).first).opacity;
+
+  double highlightOpacity(WidgetTester t, int index) =>
+      (t.widget<DecoratedBox>(inTab(index, DecoratedBox).first).decoration
+              as BoxDecoration)
+          .color!
+          .a;
+
+  double pressScale(WidgetTester t, int index) =>
+      t.widget<Transform>(inTab(index, Transform).first).transform.entry(0, 0);
 
   testWidgets('四个主页面的内容边界统一在悬浮导航栏中线', (tester) async {
     final index = ValueNotifier(0);
@@ -110,7 +122,8 @@ void main() {
     final index = ValueNotifier(0);
     addTearDown(index.dispose);
     var records = 0;
-    await mount(tester, index, onRecord: () => records++);
+    await mount(tester, index,
+        accessibleNavigation: true, onRecord: () => records++);
     await tester.drag(find.byType(ListView), const Offset(0, -460));
     await tester.pumpAndSettle();
     final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
@@ -148,50 +161,125 @@ void main() {
     expect(index.value, 0);
   });
 
-  testWidgets('旧入口收窄、新入口展开，记账圆按钮固定在右侧', (tester) async {
+  testWidgets('第一项到第四项按压、宽度、文字和背景按指定时序切换', (t) async {
     final index = ValueNotifier(0);
     addTearDown(index.dispose);
     var holds = 0;
-    await mount(tester, index, onRecordHold: (_) => holds++);
-    final expanded = tester.getSize(tab(0)).width;
-    final collapsed = tester.getSize(tab(1)).width;
-    final fixedRecord = tester.getRect(record);
+    // Android accessibility services can enable navigation without reducing motion.
+    await mount(t, index,
+        accessibleNavigation: true, onRecordHold: (_) => holds++);
+
+    double width(int i) => t.getSize(tab(i)).width;
+    double clipWidth(int i) => t.getSize(inTab(i, ClipRect).first).width;
+    final collapsed = width(1);
+    final expanded = width(0);
+    final fixedRecord = t.getRect(record);
+    final targetBeforePress = t.getRect(tab(3));
+    final oldText = inTab(0, Text);
+    final newText = inTab(3, Text);
+    final oldTextWidth = t.getSize(oldText).width;
+    final newTextWidth = t.getSize(newText).width;
+    final oldFullClip = clipWidth(0);
+    final press = await t.startGesture(
+      t.getTopLeft(tab(3)) + const Offset(4, 2),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 30));
+    const pressCurve = Cubic(.2, .75, .25, 1);
+    expect(pressScale(t, 3),
+        closeTo(1 - .045 * pressCurve.transform(30 / 75), .0001));
+    await t.pump(const Duration(milliseconds: 45));
+    expect(pressScale(t, 3), closeTo(.955, .0001));
+    expect(pressScale(t, 0), 1);
+    expect(t.getRect(tab(3)), targetBeforePress);
+    expect(index.value, 0);
+    expect(highlightOpacity(t, 0), 1);
+    expect(highlightOpacity(t, 3), 0);
     expect(expanded, closeTo(collapsed * 1.75, .01));
-    expect(fixedRecord.size, const Size(56, 56));
-    expect(fixedRecord.left, greaterThan(tester.getTopRight(tab(3)).dx));
-    final fades = inDock(AnimatedOpacity);
-    expect(tester.widgetList<AnimatedOpacity>(fades).map((w) => w.opacity),
-        [1, 0, 0, 0]);
-    expect(
-        tester
-            .widgetList<AnimatedOpacity>(fades)
-            .every((w) => w.duration == const Duration(milliseconds: 160)),
-        isTrue);
 
-    await tester.tapAt(tester.getTopLeft(tab(1)) + const Offset(4, 2));
-    await tester.pump();
-    expect(index.value, 1);
-    await tester.pump(const Duration(milliseconds: 80));
-    expect(tester.getSize(tab(0)).width,
-        allOf(greaterThan(collapsed), lessThan(expanded)));
-    expect(tester.getSize(tab(1)).width,
-        allOf(greaterThan(collapsed), lessThan(expanded)));
-    expect(tester.getRect(record), fixedRecord);
-    expect(
-        tester
-            .widgetList<AnimatedContainer>(inDock(AnimatedContainer))
-            .every((w) => w.duration == const Duration(milliseconds: 240)),
-        isTrue);
+    await press.up();
+    await t.pump();
+    expect(index.value, 3);
+    expect(width(0), expanded);
+    expect(width(3), collapsed);
+    await t.pump(const Duration(milliseconds: 80));
+    final layout = Curves.ease.transform(80 / 220);
+    final fade = Curves.ease.transform(80 / 160);
+    final fill = Curves.ease.transform(80 / 240);
+    expect(width(0), closeTo(expanded - (expanded - collapsed) * layout, .01));
+    expect(width(3), closeTo(collapsed + (expanded - collapsed) * layout, .01));
+    expect(clipWidth(0), closeTo(oldFullClip * (1 - layout), .01));
+    expect(clipWidth(3), closeTo((newTextWidth + 7) * layout, .01));
+    expect(t.getSize(oldText).width, oldTextWidth);
+    expect(t.getSize(newText).width, newTextWidth);
+    expect(labelOpacity(t, 0), closeTo(1 - fade, .0001));
+    expect(labelOpacity(t, 3), closeTo(fade, .0001));
+    expect(highlightOpacity(t, 0), closeTo(1 - fill, .0001));
+    expect(highlightOpacity(t, 3), closeTo(fill, .0001));
+    expect(pressScale(t, 3),
+        closeTo(.955 + .045 * pressCurve.transform(80 / 145), .0001));
 
-    index.value = 3;
-    await tester.pump();
-    await tester.pumpAndSettle();
-    expect(tester.getSize(tab(0)).width, closeTo(collapsed, .01));
-    expect(tester.getSize(tab(3)).width, closeTo(expanded, .01));
-    expect(tester.getRect(record), fixedRecord);
-    await tester.longPress(record);
+    for (final middle in [1, 2]) {
+      expect(width(middle), collapsed);
+      expect(clipWidth(middle), 0);
+      expect(highlightOpacity(t, middle), 0);
+    }
+    expect(t.getRect(record), fixedRecord);
+
+    await t.pump(const Duration(milliseconds: 65));
+    expect(pressScale(t, 3), 1);
+    await t.pump(const Duration(milliseconds: 15));
+    expect(labelOpacity(t, 0), 0);
+    expect(labelOpacity(t, 3), 1);
+    expect(width(3), lessThan(expanded));
+
+    await t.pump(const Duration(milliseconds: 60));
+    expect(width(0), closeTo(collapsed, .01));
+    expect(width(3), closeTo(expanded, .01));
+    expect(highlightOpacity(t, 3), lessThan(1));
+    await t.pump(const Duration(milliseconds: 20));
+    expect(highlightOpacity(t, 0), 0);
+    expect(highlightOpacity(t, 3), 1);
+    expect(t.getRect(record), fixedRecord);
+    await t.longPress(record);
     expect(holds, 1);
-    expect(tester.takeException(), isNull);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('连续点击从当前帧改向，导航宽度守恒', (t) async {
+    final index = ValueNotifier(0);
+    addTearDown(index.dispose);
+    await mount(t, index);
+    List<double> widths() =>
+        [for (var i = 0; i < 4; i++) t.getSize(tab(i)).width];
+    List<double> labels() => [for (var i = 0; i < 4; i++) labelOpacity(t, i)];
+    List<double> backgrounds() =>
+        [for (var i = 0; i < 4; i++) highlightOpacity(t, i)];
+    double total() => widths().reduce((a, b) => a + b);
+    final totalWidth = total();
+    final recordBounds = t.getRect(record);
+
+    await t.tap(tab(1));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 72));
+    final before = (widths(), labels(), backgrounds());
+    expect(before.$2[1], allOf(greaterThan(0), lessThan(1)));
+    await t.tap(tab(3));
+    await t.pump();
+    expect(index.value, 3);
+    expect(widths(), before.$1);
+    expect(labels(), before.$2);
+    expect(backgrounds(), before.$3);
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 40));
+      expect(total(), closeTo(totalWidth, .001));
+      expect(t.getRect(record), recordBounds);
+      expect(highlightOpacity(t, 2), 0);
+    }
+    await t.pumpAndSettle();
+    expect(backgrounds(), [0, 0, 0, 1]);
+    expect(labels(), [0, 0, 0, 1]);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('平铺恢复五个等宽入口，切回胶囊时保留选中页', (tester) async {
@@ -263,13 +351,18 @@ void main() {
     expect(tester.widget<Opacity>(inPages(Opacity).first).opacity, 1);
     expect(tester.getSize(tab(2)).width,
         closeTo(tester.getSize(tab(0)).width * 1.75, .01));
-    for (final highlight
-        in tester.widgetList<AnimatedOpacity>(inDock(AnimatedOpacity))) {
-      expect(highlight.duration, Duration.zero);
-    }
-    for (final highlight
-        in tester.widgetList<AnimatedContainer>(inDock(AnimatedContainer))) {
-      expect(highlight.duration, Duration.zero);
-    }
+    expect(labelOpacity(tester, 0), 0);
+    expect(labelOpacity(tester, 2), 1);
+    expect(highlightOpacity(tester, 0), 0);
+    expect(highlightOpacity(tester, 2), 1);
+    final press = await tester.startGesture(tester.getCenter(tab(3)));
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(pressScale(tester, 3), 1);
+    expect(index.value, 2);
+    await press.up();
+    await tester.pump();
+    expect(index.value, 3);
+    expect(labelOpacity(tester, 3), 1);
+    expect(highlightOpacity(tester, 3), 1);
   });
 }

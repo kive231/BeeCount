@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,7 +18,6 @@ import '../widgets/feature_dot.dart';
 /// The ledger’s floating navigation bar, also used for a read-only skin trial.
 class LedgerTabBar extends ConsumerWidget {
   static const double barHeight = 56;
-  static const double _selectedWeight = 1.75;
   static double bottomInset(double safeArea) => math.max(12, safeArea);
 
   final int currentIndex;
@@ -71,8 +71,7 @@ class LedgerTabBar extends ConsumerWidget {
         : fallback;
     final artwork = active ? runtime.navigationArtwork(context) : null;
     final inactiveColor = isDark ? Colors.white70 : Colors.black54;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final inset = bottomInset(bottomPadding);
     final artworkLayers = [
       if (artwork != null)
@@ -103,7 +102,8 @@ class LedgerTabBar extends ConsumerWidget {
       return _buildTiledBar(
         bgColor: bgColor,
         inset: inset,
-        reduceMotion: reduceMotion,
+        reduceMotion:
+            reduceMotion || MediaQuery.accessibleNavigationOf(context),
         inactiveColor: inactiveColor,
         avatarPath: avatarPath,
         artworkLayers: artworkLayers,
@@ -116,7 +116,8 @@ class LedgerTabBar extends ConsumerWidget {
       child: LayoutBuilder(builder: (context, constraints) {
         // Retain 44dp tab hit regions on narrow phones by reducing margins first.
         const innerPadding = 4.0;
-        const minimumTabsWidth = (3 + _selectedWeight) * 44 + innerPadding * 2;
+        const minimumTabsWidth =
+            (3 + _CapsuleTabs.selectedWeight) * 44 + innerPadding * 2;
         final margin =
             ((constraints.maxWidth - barHeight - 10 - minimumTabsWidth) / 2)
                 .clamp(8.0, 22.0);
@@ -138,22 +139,17 @@ class LedgerTabBar extends ConsumerWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: innerPadding),
-                        child: LayoutBuilder(
-                          builder: (context, bounds) {
-                            final unitWidth =
-                                bounds.maxWidth / (3 + _selectedWeight);
-                            return Row(children: [
-                              for (var i = 0; i < labels.length; i++)
-                                _buildTabItem(
-                                  index: i,
-                                  label: labels[i],
-                                  icon: _tabIcon(i, avatarPath, inactiveColor),
-                                  unitWidth: unitWidth,
-                                  inactiveColor: inactiveColor,
-                                  reduceMotion: reduceMotion,
-                                ),
-                            ]);
-                          },
+                        child: _CapsuleTabs(
+                          currentIndex: currentIndex,
+                          labels: labels,
+                          icons: [
+                            for (var i = 0; i < labels.length; i++)
+                              _tabIcon(i, avatarPath, inactiveColor),
+                          ],
+                          primaryColor: primaryColor,
+                          highlightColor: cards.overlay,
+                          reduceMotion: reduceMotion,
+                          onTabTap: onTabTap,
                         ),
                       ),
                     ]),
@@ -293,101 +289,6 @@ class LedgerTabBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildTabItem({
-    required int index,
-    required String label,
-    required Widget icon,
-    required double unitWidth,
-    required Color inactiveColor,
-    required bool reduceMotion,
-  }) {
-    final selected = index == currentIndex;
-    final target = selected ? 1.0 : 0.0;
-    Widget item(double expansion) {
-      return SizedBox(
-        width: unitWidth * (1 + (_selectedWeight - 1) * expansion),
-        height: barHeight,
-        child: Semantics(
-          label: label,
-          button: true,
-          selected: selected,
-          child: GestureDetector(
-            key: ValueKey('ledger-tab-$index'),
-            behavior: HitTestBehavior.opaque,
-            onTap: onTabTap == null ? null : () => onTabTap!(index),
-            child: ExcludeSemantics(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
-                child: AnimatedContainer(
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 240),
-                  curve: Curves.easeInOutCubic,
-                  decoration: BoxDecoration(
-                    color: primaryColor.withValues(alpha: selected ? .12 : 0),
-                    borderRadius: BorderRadius.circular(barHeight / 2 - 5),
-                  ),
-                  child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        icon,
-                        Flexible(
-                          child: ClipRect(
-                            child: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              widthFactor: expansion,
-                              heightFactor: 1,
-                              child: AnimatedOpacity(
-                                opacity: selected ? 1 : 0,
-                                duration: reduceMotion
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 160),
-                                curve: Curves.easeInOutCubic,
-                                child: Padding(
-                                  padding: const EdgeInsetsDirectional.only(
-                                      start: 7),
-                                  child: Text(
-                                    label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    softWrap: false,
-                                    textScaler: TextScaler.noScaling,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: selected
-                                          ? primaryColor
-                                          : inactiveColor,
-                                      fontWeight: selected
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (reduceMotion) return item(target);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: target, end: target),
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeInOutCubic,
-      builder: (context, expansion, _) => item(expansion),
-    );
-  }
-
   Widget _buildRecordButton(BoxDecoration decoration, Color color) {
     return _recordGesture(SizedBox.square(
       dimension: barHeight,
@@ -442,6 +343,252 @@ class LedgerTabBar extends ConsumerWidget {
       anchor: 'tab_mine',
       offset: const Offset(-2, 0),
       child: icon,
+    );
+  }
+}
+
+typedef _TabMotion = ({
+  double expansion,
+  double labelOpacity,
+  double highlight
+});
+
+class _CapsuleTabs extends StatefulWidget {
+  const _CapsuleTabs({
+    required this.currentIndex,
+    required this.labels,
+    required this.icons,
+    required this.primaryColor,
+    required this.highlightColor,
+    required this.reduceMotion,
+    this.onTabTap,
+  });
+
+  static const selectedWeight = 1.75;
+
+  final int currentIndex;
+  final List<String> labels;
+  final List<Widget> icons;
+  final Color primaryColor;
+  final Color highlightColor;
+  final bool reduceMotion;
+  final ValueChanged<int>? onTabTap;
+
+  @override
+  State<_CapsuleTabs> createState() => _CapsuleTabsState();
+}
+
+class _CapsuleTabsState extends State<_CapsuleTabs>
+    with SingleTickerProviderStateMixin {
+  static const _layoutMs = 220;
+  static const _labelMs = 160;
+  static const _highlightMs = 240;
+
+  late final _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: _highlightMs),
+    value: 1,
+  );
+  late List<_TabMotion> _start = _valuesAt(widget.currentIndex);
+
+  @override
+  void didUpdateWidget(covariant _CapsuleTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final changed = oldWidget.currentIndex != widget.currentIndex;
+    if (widget.reduceMotion) {
+      _motion.value = 1;
+    } else if (changed) {
+      _start = _valuesAt(oldWidget.currentIndex);
+      _motion.forward(from: 0);
+    }
+  }
+
+  List<_TabMotion> _valuesAt(int selectedIndex) {
+    // Every entry starts from its displayed value when a new selection arrives.
+    // Sharing the width progress keeps the sum of the four weights constant.
+    double phase(int durationMs) => Curves.ease
+        .transform((_motion.value * _highlightMs / durationMs).clamp(0.0, 1.0));
+
+    final layout = phase(_layoutMs);
+    final label = phase(_labelMs);
+    final highlight = phase(_highlightMs);
+    return List.generate(widget.labels.length, (i) {
+      final target = i == selectedIndex ? 1.0 : 0.0;
+      if (_motion.isCompleted) {
+        return (expansion: target, labelOpacity: target, highlight: target);
+      }
+      final from = _start[i];
+      return (
+        expansion: from.expansion + (target - from.expansion) * layout,
+        labelOpacity: from.labelOpacity + (target - from.labelOpacity) * label,
+        highlight: from.highlight + (target - from.highlight) * highlight,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, bounds) {
+      const extraWeight = _CapsuleTabs.selectedWeight - 1;
+      final unitWidth = bounds.maxWidth / (widget.labels.length + extraWeight);
+      return AnimatedBuilder(
+        animation: _motion,
+        builder: (context, _) {
+          final values = _valuesAt(widget.currentIndex);
+          return Row(children: [
+            for (var i = 0; i < widget.labels.length; i++)
+              SizedBox(
+                width: unitWidth * (1 + extraWeight * values[i].expansion),
+                height: LedgerTabBar.barHeight,
+                child: _CapsuleTabPress(
+                  index: i,
+                  label: widget.labels[i],
+                  selected: i == widget.currentIndex,
+                  reduceMotion: widget.reduceMotion,
+                  onTap: widget.onTabTap == null
+                      ? null
+                      : () => widget.onTabTap!(i),
+                  child: _tabContent(i, unitWidth, values[i]),
+                ),
+              ),
+          ]);
+        },
+      );
+    });
+  }
+
+  Widget _tabContent(int index, double unitWidth, _TabMotion motion) {
+    const horizontalPadding = 3.0;
+    final iconWidth = index == 3 ? 24.0 : 22.0;
+    final labelWidth = math.max(
+        0.0,
+        unitWidth * _CapsuleTabs.selectedWeight -
+            2 * horizontalPadding -
+            iconWidth);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: horizontalPadding, vertical: 5),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: widget.highlightColor.withValues(alpha: motion.highlight),
+          borderRadius: BorderRadius.circular(LedgerTabBar.barHeight / 2 - 5),
+        ),
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              widget.icons[index],
+              ClipRect(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: motion.expansion,
+                  heightFactor: 1,
+                  child: Opacity(
+                    opacity: motion.labelOpacity,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: labelWidth),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 7),
+                        child: Text(
+                          widget.labels[index],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          softWrap: false,
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: widget.primaryColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CapsuleTabPress extends StatefulWidget {
+  const _CapsuleTabPress({
+    required this.index,
+    required this.label,
+    required this.selected,
+    required this.reduceMotion,
+    required this.onTap,
+    required this.child,
+  });
+
+  final int index;
+  final String label;
+  final bool selected;
+  final bool reduceMotion;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  State<_CapsuleTabPress> createState() => _CapsuleTabPressState();
+}
+
+class _CapsuleTabPressState extends State<_CapsuleTabPress> {
+  static const _pressCurve = Cubic(.2, .75, .25, 1);
+  int? _pressedPointer;
+
+  void _press(PointerDownEvent event) {
+    if (_pressedPointer != null || event.buttons != kPrimaryButton) return;
+    setState(() => _pressedPointer = event.pointer);
+  }
+
+  void _release() {
+    if (_pressedPointer == null) return;
+    setState(() => _pressedPointer = null);
+  }
+
+  void _pointerEnded(PointerEvent event) {
+    if (event.pointer == _pressedPointer) _release();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final animate = !widget.reduceMotion && widget.onTap != null;
+    final pressed = animate && _pressedPointer != null;
+    return Semantics(
+      label: widget.label,
+      button: true,
+      selected: widget.selected,
+      child: GestureDetector(
+        key: ValueKey('ledger-tab-${widget.index}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onTapCancel: animate ? _release : null,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: animate ? _press : null,
+          onPointerUp: _pointerEnded,
+          onPointerCancel: _pointerEnded,
+          child: ExcludeSemantics(
+            child: AnimatedScale(
+              scale: pressed ? .955 : 1,
+              duration: animate
+                  ? Duration(milliseconds: pressed ? 75 : 145)
+                  : Duration.zero,
+              curve: _pressCurve,
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

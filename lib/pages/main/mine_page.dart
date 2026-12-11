@@ -98,12 +98,7 @@ class MinePage extends ConsumerWidget {
         profileHeaderSkin: true,
         backgroundColor: BeeCardTheme.of(context).canvas,
         body: Column(children: [
-          BeePageHeader(title: l.mineTitle, actions: [
-            BeeIconButton(
-                label: l.commonSettings,
-                icon: const BeeLineIcon('Settings2'),
-                onPressed: () => open(const AppearanceSettingsPage()))
-          ]),
+          BeePageHeader(title: l.mineTitle),
           Expanded(
               child: ListView(
                   // extendBody publishes the actual floating navigation height

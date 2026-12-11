@@ -4,6 +4,8 @@
 
 > 本仓库基于蜜蜂记账 BeeCount 进行二次开发，用于个人日常记账，源码公开，供非商业使用。感谢原作者 sunxiao（@TNT-Likely）及所有贡献者。[上游项目 TNT-Likely/BeeCount](https://github.com/TNT-Likely/BeeCount)
 >
+> 本仓库的 Android 安装包见 [个人版 Releases](https://github.com/kive231/BeeCount/releases/latest)。
+>
 > **计划改进方向**
 >
 > - **界面与交互（UI）**　理顺常用页面的布局和操作路径，让日常记账和查账更顺手。

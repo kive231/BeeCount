@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../beecount_ui.dart';
 
@@ -15,6 +16,8 @@ class BeeColumnChart extends StatelessWidget {
     this.selected,
     this.highlightIndex,
     this.onSelected,
+    this.onScrub,
+    this.onSelectedLongPress,
     this.onAverage,
     this.plotHeight = 145,
   });
@@ -25,6 +28,12 @@ class BeeColumnChart extends StatelessWidget {
   final String averageLabel;
   final int? selected, highlightIndex;
   final ValueChanged<int>? onSelected;
+
+  /// Moves an existing selection one or more columns during a horizontal drag.
+  final ValueChanged<int>? onScrub;
+
+  /// Opens details after a 1.25-second hold on the explicitly selected column.
+  final ValueChanged<int>? onSelectedLongPress;
   final VoidCallback? onAverage;
 
   @override
@@ -50,7 +59,7 @@ class BeeColumnChart extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, bounds) {
         final slot = bounds.maxWidth / values.length;
-        return SizedBox(
+        final plot = SizedBox(
           key: const ValueKey('column-chart-plot'),
           height: plotHeight,
           child: Stack(clipBehavior: Clip.none, children: [
@@ -72,9 +81,27 @@ class BeeColumnChart extends StatelessWidget {
                   button: onSelected != null,
                   selected: chosen == i,
                   label: '${labels[i]} ${valueLabels[i]}',
-                  child: GestureDetector(
+                  child: RawGestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: onSelected == null ? null : () => onSelected!(i),
+                    gestures: {
+                      if (onSelected != null)
+                        TapGestureRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                                TapGestureRecognizer>(
+                          TapGestureRecognizer.new,
+                          (recognizer) =>
+                              recognizer.onTap = () => onSelected!(i),
+                        ),
+                      if (chosen == i && onSelectedLongPress != null)
+                        LongPressGestureRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                                LongPressGestureRecognizer>(
+                          () => LongPressGestureRecognizer(
+                              duration: const Duration(milliseconds: 1250)),
+                          (recognizer) => recognizer.onLongPress =
+                              () => onSelectedLongPress!(i),
+                        ),
+                    },
                     child: Stack(children: [
                       Positioned(
                         left: (slot - math.min(23.0, slot * .62)) / 2,
@@ -158,6 +185,15 @@ class BeeColumnChart extends StatelessWidget {
               ),
           ]),
         );
+        final scrub = onScrub;
+        if (scrub == null || values.length < 2) return plot;
+        return _ColumnScrubber(
+          selected: chosen,
+          count: values.length,
+          step: math.max(24.0, slot * 1.35),
+          onChanged: scrub,
+          child: plot,
+        );
       }),
       const SizedBox(height: 7),
       Row(
@@ -171,6 +207,58 @@ class BeeColumnChart extends StatelessWidget {
           ]),
     ]);
   }
+}
+
+class _ColumnScrubber extends StatefulWidget {
+  const _ColumnScrubber({
+    required this.selected,
+    required this.count,
+    required this.step,
+    required this.onChanged,
+    required this.child,
+  });
+
+  final int? selected;
+  final int count;
+  final double step;
+  final ValueChanged<int> onChanged;
+  final Widget child;
+
+  @override
+  State<_ColumnScrubber> createState() => _ColumnScrubberState();
+}
+
+class _ColumnScrubberState extends State<_ColumnScrubber> {
+  int? _dragIndex;
+  double _dragDistance = 0;
+
+  void _start(DragStartDetails details) {
+    _dragIndex = widget.selected;
+    _dragDistance = 0;
+  }
+
+  void _update(DragUpdateDetails details) {
+    final index = _dragIndex;
+    if (index == null || index >= widget.count) return;
+    final step = widget.step;
+    // Keep the remainder between drag events and discard overscroll at the ends.
+    _dragDistance = (_dragDistance + details.delta.dx)
+        .clamp(-index * step, (widget.count - 1 - index) * step);
+    final columns = (_dragDistance / step).truncate();
+    if (columns == 0) return;
+    final next = index + columns;
+    _dragDistance -= columns * step;
+    _dragIndex = next;
+    widget.onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: widget.selected == null ? null : _start,
+        onHorizontalDragUpdate: widget.selected == null ? null : _update,
+        child: widget.child,
+      );
 }
 
 class _ColumnGrid extends CustomPainter {

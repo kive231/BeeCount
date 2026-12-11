@@ -21,6 +21,7 @@ class TransactionSearchFilter {
       {this.category,
       this.accountId,
       this.tagId,
+      this.tagSyncId,
       this.kind,
       this.minimum,
       this.maximum,
@@ -29,7 +30,7 @@ class TransactionSearchFilter {
       this.basis = SearchAmountBasis.original});
   final Category? category;
   final int? accountId, tagId;
-  final String? kind;
+  final String? kind, tagSyncId;
   final double? minimum, maximum;
   final DateTime? start, end;
   final SearchAmountBasis basis;
@@ -37,6 +38,7 @@ class TransactionSearchFilter {
       category == null &&
       accountId == null &&
       tagId == null &&
+      tagSyncId == null &&
       kind == null &&
       minimum == null &&
       maximum == null &&
@@ -51,12 +53,14 @@ class TransactionSearchController extends ChangeNotifier {
       {required this.repository,
       required this.ledgerId,
       required this.categoryLabel,
-      this.initialBatch = false})
+      this.initialBatch = false,
+      this.statsOnly = false,
+      this.showAll = false})
       : batch = initialBatch;
   final BaseRepository repository;
   final int ledgerId;
   final String Function(Category?) categoryLabel;
-  final bool initialBatch;
+  final bool initialBatch, showAll, statsOnly;
   static const historyKey = 'v4.transactionSearch.history';
   StreamSubscription<List<SearchTransaction>>? _subscription;
   bool _disposed = false;
@@ -74,7 +78,8 @@ class TransactionSearchController extends ChangeNotifier {
   List<String> history = [];
   final Set<int> _selected = {};
   Set<int> get selected => Set.unmodifiable(_selected);
-  bool get hasQuery => initialBatch || query.isNotEmpty || !filter.isEmpty;
+  bool get hasQuery =>
+      showAll || initialBatch || query.isNotEmpty || !filter.isEmpty;
   double get expense => _total(results.where((r) => r.t.type == 'expense'));
   double get income => _total(results.where((r) => r.t.type == 'income'));
   double get selectedTotal =>
@@ -201,6 +206,7 @@ class TransactionSearchController extends ChangeNotifier {
         ? []
         : _all.where((row) {
             final t = row.t, c = row.category;
+            if (statsOnly && t.excludeFromStats) return false;
             if (q.isNotEmpty &&
                 ![
                   t.note ?? '',
@@ -223,8 +229,11 @@ class TransactionSearchController extends ChangeNotifier {
                 row.toAccount?.id != f.accountId) {
               return false;
             }
-            if (f.tagId != null &&
-                !(tags[t.id]?.any((tag) => tag.id == f.tagId) ?? false)) {
+            if ((f.tagId != null || f.tagSyncId != null) &&
+                !(tags[t.id]?.any((tag) =>
+                        tag.id == f.tagId ||
+                        (f.tagSyncId != null && tag.syncId == f.tagSyncId)) ??
+                    false)) {
               return false;
             }
             if (f.kind != null && t.type != f.kind) return false;

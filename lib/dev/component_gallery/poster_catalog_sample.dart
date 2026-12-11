@@ -119,7 +119,7 @@ class _PosterCatalogSampleState extends State<PosterCatalogSample> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Text('沿用原目录的受控样例值；全部平铺。真实数据继续使用“分享卡与原海报预览”和“年度账单七段内容”中的当前账本入口。',
           style: TextStyle(fontSize: 11)),
-      SwitchListTile(
+      BeeSwitchTile(
           title: const Text('隐藏样例海报收入'),
           value: hidden,
           onChanged: (v) => setState(() => hidden = v)),

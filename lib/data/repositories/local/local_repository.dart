@@ -18,6 +18,7 @@ import '../../../models/home_transaction_preview.dart';
 import '../base_repository.dart';
 import '../account_repository.dart' show AccountBalanceUpdateResult;
 import '../budget_repository.dart';
+import '../tag_repository.dart' show TagLibraryStats, TagTotal;
 import '../transaction_repository.dart'
     show BatchAttachmentData, TransactionUpdateBySyncIdData;
 import 'local_ledger_repository.dart';
@@ -3008,6 +3009,14 @@ class LocalRepository extends BaseRepository {
       _tagRepo.getTagStats(tagId, ledgerId: ledgerId, start: start, end: end);
 
   @override
+  Stream<List<TagTotal>> watchTagTotals({
+    required int ledgerId,
+    required DateTime start,
+    required DateTime end,
+  }) =>
+      _tagRepo.watchTagTotals(ledgerId: ledgerId, start: start, end: end);
+
+  @override
   Future<List<Transaction>> getTransactionsByTag(int tagId) =>
       _tagRepo.getTransactionsByTag(tagId);
 
@@ -3024,7 +3033,7 @@ class LocalRepository extends BaseRepository {
   Stream<List<Tag>> watchAllTags() => _tagRepo.watchAllTags();
 
   @override
-  Stream<List<({Tag tag, int transactionCount})>> watchTagsWithStats() =>
+  Stream<List<TagLibraryStats>> watchTagsWithStats() =>
       _tagRepo.watchTagsWithStats();
 
   @override

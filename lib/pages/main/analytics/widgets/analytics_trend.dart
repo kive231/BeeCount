@@ -1,6 +1,9 @@
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../utils/month_range.dart';
+import '../../../transaction/search/bindings/transaction_search.dart';
+import '../../../transaction/search_page.dart';
 import '../bindings/analytics_data.dart';
 
 class AnalyticsTrend extends StatefulWidget {
@@ -26,10 +29,37 @@ class AnalyticsTrend extends StatefulWidget {
 
 class _AnalyticsTrendState extends State<AnalyticsTrend> {
   int? selected;
+
+  void _openDetails(DateTime start, DateTime end) {
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SearchPage(
+        showAll: true,
+        initialFilter: TransactionSearchFilter(start: start, end: end),
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context), theme = Theme.of(context);
     final raw = widget.data.series;
+    final ValueChanged<int>? openDetails = switch ((widget.scope, raw)) {
+      ('month', List<({DateTime day, double total})> days) => (i) {
+          final day = DateUtils.dateOnly(days[i].day);
+          _openDetails(day, day);
+        },
+      ('year', List<({DateTime month, double total})> months) => (i) {
+          final label = months[i].month;
+          // The annual range starts on the ledger's January period start.
+          final period =
+              periodForLabel(label.year, label.month, widget.data.start.day);
+          final end = period.end;
+          _openDetails(
+              period.start, DateTime(end.year, end.month, end.day - 1));
+        },
+      _ => null,
+    };
     final labels = raw is List<({DateTime day, double total})>
         ? raw
             .map((e) =>
@@ -111,6 +141,8 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
                 highlightIndex: active < 0 ? null : active,
                 onSelected: (i) =>
                     setState(() => selected = selected == i ? null : i),
+                onScrub: (i) => setState(() => selected = i),
+                onSelectedLongPress: openDetails,
                 onAverage: widget.onAverage,
                 plotHeight: compact ? 132 : 145),
             const SizedBox(height: 5),
@@ -122,7 +154,10 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
               Expanded(
                   child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(l.v4InsightsTapBar,
+                      child: Text(
+                          openDetails != null && selected != null
+                              ? l.v4InsightsHoldBarForDetails
+                              : l.v4InsightsTapBar,
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           style:

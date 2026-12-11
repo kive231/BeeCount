@@ -2,6 +2,8 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../providers/theme_providers.dart'
+    show showSettingDetailsProvider;
 import '../../../../providers/attachment_settings_providers.dart';
 import '../../../../providers/smart_billing_providers.dart';
 import '../../../../providers/voice_billing_providers.dart';
@@ -14,24 +16,25 @@ class SmartBillingPreferences extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context),
         original = ref.watch(attachmentKeepOriginalProvider);
+    final showDetails = ref.watch(showSettingDetailsProvider);
     return smartBillingCard(context, [
       BeeToggleRow(
           title: l.smartBillingAutoTags,
-          subtitle: l.smartBillingAutoTagsDesc,
+          subtitle: showDetails ? l.smartBillingAutoTagsDesc : null,
           leading: const BeeLineIcon('Tags', size: 20),
           value: ref.watch(smartBillingAutoTagsProvider),
           onChanged: (v) =>
               ref.read(smartBillingAutoTagsProvider.notifier).state = v),
       BeeToggleRow(
           title: l.smartBillingAutoAttachment,
-          subtitle: l.smartBillingAutoAttachmentDesc,
+          subtitle: showDetails ? l.smartBillingAutoAttachmentDesc : null,
           leading: const BeeLineIcon('Paperclip', size: 20),
           value: ref.watch(smartBillingAutoAttachmentProvider),
           onChanged: (v) =>
               ref.read(smartBillingAutoAttachmentProvider.notifier).state = v),
       BeeToggleRow(
           title: l.attachmentKeepOriginal,
-          subtitle: l.attachmentKeepOriginalDesc,
+          subtitle: showDetails ? l.attachmentKeepOriginalDesc : null,
           leading: const BeeLineIcon('Image', size: 20),
           value: original.valueOrNull ?? false,
           onChanged: !original.hasValue
@@ -67,10 +70,13 @@ class _SmartBillingVoicePreferencesState
         settings = ref.watch(voiceBillingSettingsProvider),
         auto = settings.triggerMode == VoiceTriggerMode.auto,
         ms = dragValue ?? settings.silenceTimeoutMs;
+    final showDetails = ref.watch(showSettingDetailsProvider);
     return smartBillingCard(context, [
       BeeMenuRow(
           title: l.smartBillingVoiceTrigger,
-          subtitle: auto ? l.voiceTriggerModeAuto : l.voiceTriggerModeHold,
+          subtitle: showDetails
+              ? (auto ? l.voiceTriggerModeAuto : l.voiceTriggerModeHold)
+              : null,
           leading: const BeeLineIcon('Mic', size: 20),
           onTap: () =>
               SmartBillingDialogs.voice(context, ref, settings.triggerMode)),

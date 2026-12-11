@@ -231,7 +231,7 @@ void main() {
     expect(balance.daysLabel, l.sharePosterUnitDay);
     expect(balance.countLabel, l.sharePosterUnitCount);
     expect(balance.currencyLabel, 'CNY');
-    expect(balance.balanceLabel, l.mineCurrentBalance);
+    expect(balance.balanceLabel, isNull);
     container.read(bottomTabIndexProvider.notifier).state = 3;
     await tester.tap(find
         .descendant(of: find.byType(BeeLedgerBalance), matching: find.text('2'))
@@ -239,13 +239,52 @@ void main() {
     await tester.pump();
     expect(container.read(bottomTabIndexProvider), 0);
     expect(find.text('验收昵称'), findsOneWidget);
+    expect(find.text(l.mineSlogan), findsNothing);
     final sync = tester.widget<BeeSyncStatus>(find.byType(BeeSyncStatus));
     expect(sync.state, BeeSyncState.unconfigured);
     expect(sync.onTap, isNull);
+    for (final title in [
+      l.smartBilling,
+      l.dataManagement,
+      l.automation,
+      l.appearanceSettings,
+      l.about,
+      l.mineHelp,
+    ]) {
+      final row = find.ancestor(
+          of: find.text(title), matching: find.byType(BeeMenuRow));
+      await tester.scrollUntilVisible(row, 150);
+      expect(tester.widget<BeeMenuRow>(row).subtitle, isNull);
+    }
     expect(await repo.getTransactionsByLedger(1), before);
     expect(tester.takeException(), isNull);
     await close(tester);
   });
+  testWidgets('支持我们副文案与账本结余受细节诠释设置控制', (tester) async {
+    await open(tester);
+    final l = AppLocalizations.of(tester.element(find.byType(MinePage)));
+    for (final showDetails in [false, true, false]) {
+      container.read(showSettingDetailsProvider.notifier).state = showDetails;
+      final list = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      list.position.jumpTo(0);
+      await tester.pumpAndSettle();
+      final balance =
+          tester.widget<BeeLedgerBalance>(find.byType(BeeLedgerBalance));
+      expect(balance.balanceLabel, showDetails ? l.mineCurrentBalance : null);
+      for (final (title, subtitle) in [
+        (l.annualReportTitle, l.annualReportEntrySubtitle),
+        (l.mineShareApp, l.mineShareWithFriends),
+        (l.mineCopyPromoText, l.mineCopyPromoSubtitle),
+      ]) {
+        final row = find.widgetWithText(BeeMenuRow, title);
+        await tester.scrollUntilVisible(row, 140);
+        expect(tester.widget<BeeMenuRow>(row).subtitle,
+            showDetails ? subtitle : null);
+      }
+    }
+    await close(tester);
+  });
+
   testWidgets('余额简写设置即时更新我的账本余额且不重复币种', (tester) async {
     await repo.addTransaction(
         ledgerId: 1,
@@ -342,6 +381,7 @@ void main() {
     testWidgets('紧凑余额卡对齐 HTML 字体内边距和圆角 ${values['viewport']}', (tester) async {
       final dimensions =
           (values['viewport'] as String).split('x').map(double.parse).toList();
+      container.read(showSettingDetailsProvider.notifier).state = true;
       await open(tester, size: Size(dimensions[0], dimensions[1]));
       final card = find.byType(BeeLedgerBalance);
       final surface = tester.widget<BeeSurface>(

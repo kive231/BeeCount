@@ -362,10 +362,25 @@ void main() {
       final rowFinder = find.byKey(const ValueKey('mine-voxpop-polls'));
       await tester.scrollUntilVisible(rowFinder, 200);
       expect(rowFinder, findsOneWidget);
+      final supportGroup = find
+          .ancestor(of: find.text('支持我们'), matching: find.byType(Column))
+          .first;
+      expect(find.descendant(of: supportGroup, matching: rowFinder),
+          findsOneWidget);
       expect(find.text('产品投票'), findsOneWidget);
       expect(find.text('2 项待参与'), findsOneWidget);
 
-      // Tap opens multi-poll bottom sheet listing both polls
+      expect(tester.widget<BeeMenuRow>(rowFinder).subtitle, isNull);
+      final container = ProviderScope.containerOf(tester.element(rowFinder));
+      container.read(showSettingDetailsProvider.notifier).state = true;
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(tester.element(rowFinder));
+      expect(tester.widget<BeeMenuRow>(rowFinder).subtitle,
+          l.pollEntryPendingMulti(2));
+      expect(find.text('2 项待参与'), findsOneWidget);
+
+      await tester.ensureVisible(rowFinder);
+      await tester.pumpAndSettle();
       await tester.tap(rowFinder);
       await tester.pumpAndSettle();
       expect(find.text('进行中的投票 (2)'), findsOneWidget);

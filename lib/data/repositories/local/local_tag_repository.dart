@@ -415,6 +415,78 @@ class LocalTagRepository implements TagRepository {
   }
 
   @override
+  Stream<List<TagTotal>> watchTagTotals({
+    required int ledgerId,
+    required DateTime start,
+    required DateTime end,
+  }) {
+    // A tag may be linked by its local ID or by a shared ledger override.
+    // Deduplicate old links and mixed representations before adding amounts.
+    return db.customSelect(
+      '''
+      WITH scoped AS (
+        SELECT tx.id, tx.sync_id, tx.type,
+               COALESCE(tx.native_amount, tx.amount) AS amount,
+               ledger.sync_id AS ledger_sync_id
+        FROM transactions tx
+        JOIN ledgers ledger ON ledger.id = tx.ledger_id
+        WHERE tx.ledger_id = ? AND tx.happened_at >= ? AND tx.happened_at < ?
+          AND tx.exclude_from_stats = 0 AND tx.type IN ('expense', 'income')
+      ), links AS (
+        SELECT tx.id AS tx_id, tx.type, tx.amount, tag.id AS tag_id,
+               NULLIF(tag.sync_id, '') AS tag_sync_id, tag.name
+        FROM scoped tx
+        JOIN transaction_tags link ON link.transaction_id = tx.id
+        JOIN tags tag ON tag.id = link.tag_id
+        UNION ALL
+        SELECT tx.id, tx.type, tx.amount, NULL, tag.sync_id, tag.name
+        FROM scoped tx
+        JOIN transaction_tag_overrides link ON link.transaction_sync_id = tx.sync_id
+        JOIN shared_ledger_tags tag
+          ON tag.ledger_sync_id = tx.ledger_sync_id AND tag.sync_id = link.tag_sync_id
+      ), unique_links AS (
+        SELECT tx_id, type, amount,
+               COALESCE('sync:' || tag_sync_id, 'local:' || tag_id) AS tag_key,
+               tag_sync_id, MIN(tag_id) AS tag_id,
+               COALESCE(MAX(CASE WHEN tag_id IS NOT NULL THEN name END), MAX(name)) AS name
+        FROM links
+        GROUP BY tx_id, type, amount, tag_key, tag_sync_id
+      )
+      SELECT type, tag_sync_id, MIN(tag_id) AS tag_id,
+             COALESCE(MAX(CASE WHEN tag_id IS NOT NULL THEN name END), MAX(name)) AS name,
+             SUM(amount) AS total
+      FROM unique_links
+      GROUP BY type, tag_key, tag_sync_id
+      HAVING SUM(amount) > 0
+      ORDER BY total DESC, name, tag_key
+      ''',
+      variables: [
+        d.Variable.withInt(ledgerId),
+        d.Variable.withDateTime(start),
+        d.Variable.withDateTime(end),
+      ],
+      readsFrom: {
+        db.transactions,
+        db.ledgers,
+        db.tags,
+        db.transactionTags,
+        db.transactionTagOverrides,
+        db.sharedLedgerTags,
+      },
+    ).watch().map((rows) => [
+          for (final row in rows)
+            (
+              id: row.read<int?>('tag_id') ??
+                  _syntheticIdForSyncId(row.read<String>('tag_sync_id')),
+              syncId: row.read<String?>('tag_sync_id'),
+              name: row.read<String>('name'),
+              type: row.read<String>('type'),
+              total: row.read<double>('total'),
+            )
+        ]);
+  }
+
+  @override
   Future<({int count, double expense, double income})> getTagStats(int tagId,
       {int? ledgerId, DateTime? start, DateTime? end}) async {
     // §7 共享账本:负 id 是 synthetic tag，经 TransactionTagOverrides 反查统计
@@ -515,40 +587,54 @@ class LocalTagRepository implements TagRepository {
   }
 
   @override
-  Stream<List<({Tag tag, int transactionCount})>> watchTagsWithStats() async* {
-    await for (final rows in db.customSelect(
+  Stream<List<TagLibraryStats>> watchTagsWithStats() {
+    return db.customSelect(
       '''
-      SELECT
-        t.id as tag_id,
-        t.name as tag_name,
-        t.color as tag_color,
-        t.sort_order as tag_sort_order,
-        t.created_at as tag_created_at,
-        COALESCE(COUNT(tt.id), 0) as transaction_count
-      FROM tags t
-      LEFT JOIN transaction_tags tt ON t.id = tt.tag_id
-      GROUP BY t.id, t.name, t.color, t.sort_order, t.created_at
-      ORDER BY t.sort_order
+      WITH tagged AS (
+        SELECT tag.*, tx.ledger_id, link.id AS link_id,
+               CASE WHEN tx.exclude_from_stats = 0
+                     AND tx.type IN ('expense', 'income') THEN 1 ELSE 0 END AS counted,
+               CASE WHEN tx.native_amount IS NOT NULL THEN tx.native_amount
+                    WHEN NULLIF(UPPER(TRIM(tx.currency_code)), '') IS NULL
+                      OR UPPER(TRIM(tx.currency_code)) = UPPER(TRIM(book.currency))
+                    THEN tx.amount END AS native_total
+        FROM tags tag
+        LEFT JOIN transaction_tags link ON tag.id = link.tag_id
+        LEFT JOIN transactions tx ON tx.id = link.transaction_id
+        LEFT JOIN ledgers book ON book.id = tx.ledger_id
+      )
+      SELECT id, name, color, sort_order, created_at, sync_id, ledger_id,
+             COUNT(link_id) AS transaction_count,
+             SUM(counted) AS amount_count,
+             SUM(CASE WHEN counted = 1 THEN native_total END) AS total,
+             MAX(CASE WHEN counted = 1 AND native_total IS NULL
+                      THEN 1 ELSE 0 END) AS missing_amount
+      FROM tagged
+      GROUP BY id, ledger_id
+      ORDER BY sort_order, id
       ''',
-      readsFrom: {db.tags, db.transactionTags},
-    ).watch()) {
-      final results = <({Tag tag, int transactionCount})>[];
-
+      readsFrom: {db.tags, db.transactionTags, db.transactions, db.ledgers},
+    ).watch().map((rows) {
+      final results = <int, TagLibraryStats>{};
       for (final row in rows) {
-        final tag = Tag(
-          id: row.read<int>('tag_id'),
-          name: row.read<String>('tag_name'),
-          color: row.read<String?>('tag_color'),
-          sortOrder: row.read<int>('tag_sort_order'),
-          createdAt: row.read<DateTime>('tag_created_at'),
+        final id = row.read<int>('id');
+        final previous = results[id];
+        final amounts = previous?.amountsByLedger ?? <int, double?>{};
+        final ledgerId = row.read<int?>('ledger_id');
+        if (ledgerId != null && row.read<int>('amount_count') > 0) {
+          amounts[ledgerId] = row.read<int>('missing_amount') == 1
+              ? null
+              : row.read<double>('total');
+        }
+        results[id] = (
+          tag: previous?.tag ?? db.tags.map(row.data),
+          transactionCount:
+              (previous?.transactionCount ?? 0) + row.read<int>('transaction_count'),
+          amountsByLedger: amounts,
         );
-        final count = row.read<int>('transaction_count');
-
-        results.add((tag: tag, transactionCount: count));
       }
-
-      yield results;
-    }
+      return results.values.toList();
+    });
   }
 
   @override

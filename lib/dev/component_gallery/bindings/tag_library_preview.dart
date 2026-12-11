@@ -3,6 +3,8 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../pages/shared/currency/bindings/detail_currency_totals.dart';
+import '../../../pages/tag/manage/bindings/tag_library_data.dart';
 import '../../../pages/tag/tag_manage_page.dart';
 import '../../../providers.dart';
 import '../../../pages/tag/detail/bindings/tag_detail.dart' show tagDetailColor;
@@ -15,6 +17,9 @@ class LiveTagLibraryPreview extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context),
         rows = ref.watch(tagsWithStatsProvider);
+    final hide = ref.watch(hideAmountsProvider);
+    final currency = ref.watch(detailCurrencyContextProvider).valueOrNull;
+    final ledgerId = ref.watch(currentLedgerIdProvider);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(l.tagManageTitle,
           style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -37,6 +42,12 @@ class LiveTagLibraryPreview extends ConsumerWidget {
                                   item.tag.name,
                                   tagDetailColor(item.tag.color,
                                       Theme.of(context).colorScheme.primary)),
+                              amount: tagLibraryAmountLabel(
+                                  item,
+                                  currency?.targetLedgerId == ledgerId
+                                      ? currency
+                                      : null,
+                                  hide: hide),
                               count:
                                   l.tagTransactionCount(item.transactionCount))
                       ],

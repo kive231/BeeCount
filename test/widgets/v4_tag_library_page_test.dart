@@ -1,5 +1,6 @@
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
+import 'package:beecount/data/repositories/tag_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/tag/tag_manage_page.dart';
 import 'package:beecount/pages/tag/tag_edit_page.dart';
@@ -25,7 +26,7 @@ class TagLibraryPageRepo extends LocalRepository {
   }
 
   @override
-  Stream<List<({Tag tag, int transactionCount})>> watchTagsWithStats() {
+  Stream<List<TagLibraryStats>> watchTagsWithStats() {
     if (failWatchOnce) {
       failWatchOnce = false;
       return Stream.error(StateError('Synthetic watch failure'));
@@ -167,6 +168,49 @@ void main() {
     expect(await repo.getTagById(unused), isNull);
     expect((await repo.getTagsForTransaction(tx)).single.id, used);
     expect(await repo.getTransactionsByLedger(1), hasLength(1));
+    await close(t);
+  });
+  testWidgets('标签卡片显示跨账本金额并响应汇率及隐藏金额设置', (t) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency) VALUES(2,'美元账本','USD')");
+    for (final (type, amount, excluded) in [
+      ('income', 10.0, false),
+      ('expense', 50.0, true),
+      ('transfer', 100.0, false)
+    ]) {
+      final id = await repo.addTransaction(
+          ledgerId: 2,
+          type: type,
+          amount: amount,
+          excludeFromStats: excluded,
+          happenedAt: DateTime(2026, 10, 24));
+      await repo.addTagToTransaction(transactionId: id, tagId: used);
+    }
+    await open(t, compact: true);
+    BeeTagLibraryItem card(int id) => t
+        .widget<BeeTagLibrary>(find.byType(BeeTagLibrary))
+        .items
+        .singleWhere((item) => item.tag.id == '$id');
+    expect(card(used).amount, '—');
+    expect(card(used).count, '4笔');
+    expect(card(unused).amount, '¥0.00');
+
+    await repo.setOverride(base: 'CNY', quote: 'USD', rate: '7');
+    container.read(rateRefreshTickProvider.notifier).state++;
+    await t.pumpAndSettle();
+    expect(find.text('¥82.00'), findsOneWidget);
+    expect(t.getTopLeft(find.text('¥82.00')).dy,
+        lessThan(t.getTopLeft(find.text('4笔')).dy));
+
+    await repo.deleteTransaction(tx);
+    await t.pumpAndSettle();
+    expect(card(used).amount, '¥70.00');
+    expect(card(used).count, '3笔');
+    container.read(hideAmountsProvider.notifier).state = true;
+    await t.pumpAndSettle();
+    expect(card(used).amount, '••••');
+    expect(find.text('¥70.00'), findsNothing);
+    expect(t.takeException(), isNull);
     await close(t);
   });
   testWidgets('分享调用原YAML服务并仅导出标签，平台文件适配独立', (t) async {

@@ -18,11 +18,13 @@ class SearchResults extends ConsumerWidget {
       required this.writing,
       required this.onScope,
       required this.onQuery,
-      required this.onRetry});
+      required this.onRetry,
+      this.onDelete});
   final TransactionSearchController data;
   final bool writing;
   final VoidCallback onScope, onRetry;
   final ValueChanged<String> onQuery;
+  final Future<void> Function(int transactionId)? onDelete;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context), c = data;
@@ -121,7 +123,9 @@ class SearchResults extends ConsumerWidget {
       ],
       if (c.hasQuery && c.results.isEmpty)
         BeeEmptyState(
-            title: l.searchNoResults,
+            title: c.showAll && c.query.isEmpty && c.filter.isEmpty
+                ? l.homeNoRecords
+                : l.searchNoResults,
             icon: const BeeLineIcon('SearchX', size: 36)),
       const SizedBox(height: 12),
     ]);
@@ -136,6 +140,7 @@ class SearchResults extends ConsumerWidget {
                   DateUtils.dateOnly(c.results[i - 1].t.happenedAt) !=
                       DateUtils.dateOnly(row.t.happenedAt));
           return Container(
+              key: ValueKey(row.t.id),
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
                   color: BeeCardTheme.of(context).surface,
@@ -160,6 +165,9 @@ class SearchResults extends ConsumerWidget {
                     selected: c.selected.contains(row.t.id),
                     accountsEnabled: accounts,
                     onSelect: writing ? null : () => c.toggle(row.t.id),
+                    onDelete: writing || c.batch || onDelete == null
+                        ? null
+                        : () => onDelete!(row.t.id),
                     onReturned: () => unawaited(c.refresh())),
                 if (i < c.results.length - 1)
                   const Divider(height: 1, indent: 46),

@@ -46,6 +46,8 @@ env:
 jobs:
   check-branch:
     name: Reject Beta and check stable source
+    # The fork publishes locally built APKs to GitHub Releases.
+    if: github.repository == 'TNT-Likely/BeeCount'
     runs-on: ubuntu-latest
     steps:
       - name: Reject Beta in the production workflow

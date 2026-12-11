@@ -16,8 +16,8 @@ class BeeProfile extends StatelessWidget {
       required this.onTap,
       this.badge,
       this.clipAvatar = true});
-  final String nickname, subtitle;
-  final String? greeting, profileLabel, editLabel;
+  final String nickname;
+  final String? subtitle, greeting, profileLabel, editLabel;
   final Widget avatar;
   final Widget? badge;
   final bool clipAvatar;
@@ -96,13 +96,14 @@ class BeeProfile extends StatelessWidget {
                       badge!,
                     ],
                   ]),
-                  Text(subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 10,
-                          height: 1.5,
-                          color: Theme.of(context).hintColor))
+                  if (subtitle != null)
+                    Text(subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 10,
+                            height: 1.5,
+                            color: Theme.of(context).hintColor))
                 ])),
             Semantics(
                 container: true,

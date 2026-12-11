@@ -8,7 +8,6 @@ const String kCloudUpgradeGuideUrlZh =
     'https://count.beejz.com/docs/cloud-sync/beecount-cloud';
 const String kCloudUpgradeGuideUrlEn =
     'https://count.beejz.com/en/docs/cloud-sync/beecount-cloud';
-const String kAppReleasesUrl = 'https://github.com/TNT-Likely/BeeCount/releases';
 
 /// Cloud 本地源码未注入 `APP_VERSION` 时的默认开发版 fallback。
 const String _kCloudDevFallbackVersion = '1.0.0';

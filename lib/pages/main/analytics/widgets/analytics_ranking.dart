@@ -143,27 +143,26 @@ class _AnalyticsPieState extends ConsumerState<AnalyticsPie> {
     if (positive.isEmpty || widget.data.total <= 0) {
       return const SizedBox.shrink();
     }
-    final entries = <({String name, double total})>[
-      for (final category in positive.take(3))
-        (
-          name: CategoryUtils.getDisplayName(category.name, context),
-          total: category.total
-        ),
-      if (positive.length > 3)
-        (
-          name: l.v4InsightsOtherCategories,
-          total: positive.skip(3).fold<double>(0, (sum, c) => sum + c.total)
-        )
-    ];
+    BeeAnalyticsShare share(String label, double total,
+        {bool isOther = false}) {
+      final fraction = total / widget.data.total;
+      return BeeAnalyticsShare(
+          label: label,
+          fraction: fraction,
+          valueLabel: hide ? '****' : '${(fraction * 100).toStringAsFixed(1)}%',
+          isOther: isOther);
+    }
+
     return BeeAnalyticsProportion(
-        items: entries
-            .map((e) => BeeAnalyticsShare(
-                label: e.name,
-                fraction: e.total / widget.data.total,
-                valueLabel: hide
-                    ? '****'
-                    : '${(e.total / widget.data.total * 100).toStringAsFixed(1)}%'))
-            .toList(),
+        items: [
+          for (final category in positive.take(3))
+            share(CategoryUtils.getDisplayName(category.name, context),
+                category.total),
+          if (positive.length > 3)
+            share(l.v4InsightsOtherCategories,
+                positive.skip(3).fold<double>(0, (sum, c) => sum + c.total),
+                isOther: true),
+        ],
         selected: selected,
         onSelected: (i) => setState(() => selected = i),
         hint: l.v4InsightsShareHint);

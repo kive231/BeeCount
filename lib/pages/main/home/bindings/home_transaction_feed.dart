@@ -22,7 +22,6 @@ class HomeTransactionFeed extends ConsumerStatefulWidget {
     required this.controller,
     this.onDateVisibilityChanged,
     this.emptyWidget,
-    this.onPreviewReady,
     this.startupPreview,
   });
 
@@ -32,7 +31,6 @@ class HomeTransactionFeed extends ConsumerStatefulWidget {
   final FlutterListViewController controller;
   final void Function(String, bool)? onDateVisibilityChanged;
   final Widget? emptyWidget;
-  final ValueChanged<HomeTransactionPreview>? onPreviewReady;
   final HomeStartupPreview? startupPreview;
 
   @override
@@ -65,10 +63,9 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
     if (startup?.matches(repository, ledger) == true) {
       _preview = startup!.preview;
       // The first build paints the already complete startup snapshot. Do not
-      // run a second preview query or notify the parent during its build.
+      // run a second preview query.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || generation != _generation) return;
-        widget.onPreviewReady?.call(startup.preview);
         _watchFull(repository, ledger, generation);
       });
       return;
@@ -84,7 +81,6 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
       final preview =
           await repository.getHomeTransactionPreview(ledgerId: ledger);
       if (!mounted || generation != _generation) return;
-      widget.onPreviewReady?.call(preview);
       setState(() => _preview = preview);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && generation == _generation) {

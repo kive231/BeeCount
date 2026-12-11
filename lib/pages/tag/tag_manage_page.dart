@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/db.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../shared/currency/bindings/detail_currency_totals.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'detail/bindings/tag_detail.dart' show tagDetailColor;
 import 'manage/bindings/tag_library_data.dart';
@@ -99,6 +100,9 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
         tags = ref.watch(tagsWithStatsProvider);
+    final hide = ref.watch(hideAmountsProvider);
+    final currency = ref.watch(detailCurrencyContextProvider).valueOrNull;
+    final ledgerId = ref.watch(currentLedgerIdProvider);
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
@@ -151,6 +155,12 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                                 row.tag.name,
                                 tagDetailColor(row.tag.color,
                                     Theme.of(context).colorScheme.primary)),
+                            amount: tagLibraryAmountLabel(
+                                row,
+                                currency?.targetLedgerId == ledgerId
+                                    ? currency
+                                    : null,
+                                hide: hide),
                             count: l.tagTransactionCount(row.transactionCount))
                     ],
                     deleteLabel: l.commonDelete,

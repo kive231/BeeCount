@@ -1,9 +1,37 @@
 import '../../../../data/db.dart';
 import '../../../../data/repositories/base_repository.dart';
 import '../../../../data/repositories/local/local_repository.dart';
+import '../../../../data/repositories/tag_repository.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/currency/rate_math.dart';
 import '../../../../services/data/tag_seed_service.dart';
 import '../../../../services/export/config_export_service.dart';
+import '../../../../utils/currencies.dart';
+import '../../../../utils/format_money.dart';
+import '../../../shared/currency/bindings/detail_currency_totals.dart';
+
+String tagLibraryAmountLabel(
+    TagLibraryStats row, DetailCurrencyContext? currency, {required bool hide}) {
+  if (hide) return '••••';
+  final target = currency?.targetCurrency;
+  if (currency == null || target == null) return '—';
+  final amounts = <String, double>{};
+  for (final entry in row.amountsByLedger.entries) {
+    final source = currency.ledgers[entry.key]?.currency.trim().toUpperCase();
+    final value = entry.value;
+    if (source == null || !kCurrencyCodes.contains(source) || value == null) {
+      return '—';
+    }
+    amounts.update(source, (total) => total + value, ifAbsent: () => value);
+  }
+  final converted =
+      convertAmountsToBase(amounts: amounts, rates: currency.rates, base: target);
+  if (converted.missingCurrencies.isNotEmpty || !converted.total.isFinite) {
+    return '—';
+  }
+  final symbol = getDistinctCurrencySymbol(target);
+  return '$symbol${formatMoneyCompact(converted.total, trimZeros: false)}';
+}
 
 /// Tag operations must not inherit ExportOptions' ledger/AI defaults.
 const tagLibraryOptions = ExportOptions(

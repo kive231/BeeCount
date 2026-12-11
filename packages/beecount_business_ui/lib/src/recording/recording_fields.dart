@@ -480,7 +480,7 @@ class RecordingFlagsForm extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final option in options)
-              SwitchListTile(
+              BeeSwitchTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   title: Text(option.title,
@@ -492,7 +492,6 @@ class RecordingFlagsForm extends StatelessWidget {
                           color: Theme.of(context).hintColor,
                           fontSize: hintSize)),
                   value: option.value,
-                  activeColor: Theme.of(context).colorScheme.primary,
                   onChanged: option.onChanged)
           ]);
 }

@@ -652,7 +652,7 @@ void main() {
         findsOneWidget);
     expect(find.text(l.v4RecordingCategoryColumnsFour), findsOneWidget);
     await tester
-        .tap(find.widgetWithText(SwitchListTile, l.txFlagExcludeFromBudget));
+        .tap(find.widgetWithText(BeeSwitchTile, l.txFlagExcludeFromBudget));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l.v4RecordingCategoryColumnsFive));
     await tester.pumpAndSettle();

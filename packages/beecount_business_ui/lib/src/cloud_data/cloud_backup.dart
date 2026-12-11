@@ -156,7 +156,7 @@ class BeeCloudBackupPreference extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BeeSurface(
       padding: EdgeInsets.zero,
-      child: SwitchListTile(
+      child: BeeSwitchTile(
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           title: Text(title, style: const TextStyle(fontSize: 14)),

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_ui/status_pill.dart';
 import '../../l10n/app_localizations.dart';
+import '../../providers/theme_providers.dart' show showSettingDetailsProvider;
 import 'mine/widgets/mine_profile.dart';
 import 'mine/bindings/mine_cloud.dart';
 import 'mine/bindings/mine_actions.dart';
@@ -29,13 +30,14 @@ class MinePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
+    final showDetails = ref.watch(showSettingDetailsProvider);
     void open(Widget page) => Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page));
     Widget row(String title, String subtitle, String icon, VoidCallback onTap,
             {bool highlight = false}) =>
         BeeMenuRow(
             title: title,
-            subtitle: subtitle,
+            subtitle: showDetails ? subtitle : null,
             onTap: onTap,
             leading: highlight
                 ? FeatureDot(
@@ -84,7 +86,7 @@ class MinePage extends ConsumerWidget {
       return BeeMenuRow(
         key: const ValueKey('mine-voxpop-polls'),
         title: l.pollEntryTitle,
-        subtitle: subtitle,
+        subtitle: showDetails ? subtitle : null,
         leading: const BeeLineIcon('MessageSquare', size: 19),
         trailing: trailing,
         onTap: () => openVoxPopPollEntry(context, ref, activePolls),
@@ -124,7 +126,6 @@ class MinePage extends ConsumerWidget {
                       highlight: true)
                 ]),
                 group(l.v4MineHelpGroup, [
-                  if (pollRow != null) pollRow,
                   row(l.about, l.aboutDesc, 'Info',
                       () => open(const AboutPage())),
                   row(l.mineHelp, l.mineHelpSubtitle, 'CircleHelp', () async {
@@ -137,6 +138,7 @@ class MinePage extends ConsumerWidget {
                   })
                 ]),
                 group(l.v4MineSupportGroup, [
+                  if (pollRow != null) pollRow,
                   if (Platform.isIOS)
                     row(l.donationTitle, l.donationEntrySubtitle, 'Heart',
                         () => open(const DonationPage())),

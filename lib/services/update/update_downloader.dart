@@ -1,13 +1,13 @@
-import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import '../../utils/app_localizations_resolver.dart';
 import '../system/logger_service.dart';
 import '../../l10n/app_localizations.dart';
 import 'update_result.dart';
 import 'update_notifications.dart';
 import 'github_mirror_service.dart';
+import 'update_cache.dart';
+import 'update_source.dart';
 
 /// 更新下载管理类
 class UpdateDownloader {
@@ -57,18 +57,11 @@ class UpdateDownloader {
       logger.info('UpdateDownloader', '原始URL: $url');
       logger.info('UpdateDownloader', '下载URL: $downloadUrl');
 
-      // 获取下载目录
-      Directory? downloadDir;
-      if (Platform.isAndroid) {
-        downloadDir = await getExternalStorageDirectory();
-      }
-      downloadDir ??= await getApplicationDocumentsDirectory();
-
-      final filePath = '${downloadDir.path}/BeeCount_$fileName.apk';
+      final file = await UpdateCache.apkFileForUrl(url, fileName);
+      final filePath = file.path;
       logger.info('UpdateDownloader', '下载路径: $filePath');
 
       // 只删除当前要下载的文件（如果存在），保留其他版本的缓存
-      final file = File(filePath);
       if (await file.exists()) {
         logger.info('UpdateDownloader', '删除已存在的同版本文件: $filePath');
         await file.delete();
@@ -149,7 +142,7 @@ class UpdateDownloader {
             'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
             'Cache-Control': 'no-cache',
             'Pragma': 'no-cache',
-            'Referer': 'https://github.com/TNT-Likely/BeeCount/releases',
+            'Referer': appReleasesUrl,
           },
         ),
         onReceiveProgress: (received, total) {

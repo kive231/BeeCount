@@ -20,14 +20,16 @@ final fullDataExportServiceProvider = Provider<FullDataExportService>((ref) {
 
 /// Reusable settings row. Other entry surfaces can also call [FullDataExportPage.open].
 class FullDataExportEntry extends StatelessWidget {
-  const FullDataExportEntry({super.key});
+  const FullDataExportEntry({super.key, required this.showSubtitle});
+
+  final bool showSubtitle;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return BeeMenuRow(
       title: l10n.fullDataExportTitle,
-      subtitle: l10n.fullDataExportSubtitle,
+      subtitle: showSubtitle ? l10n.fullDataExportSubtitle : null,
       leading: const BeeLineIcon('Archive', size: 20),
       onTap: () => FullDataExportPage.open(context),
     );

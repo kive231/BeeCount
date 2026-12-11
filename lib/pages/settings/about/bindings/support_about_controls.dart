@@ -169,6 +169,7 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
         community = ref.watch(githubCommunityProvider);
     final profile = community.isBound ? community.profile : null;
     final showUpdateRow = !platform.isIOS && !platform.isGooglePlay;
+    final showDetails = ref.watch(showSettingDetailsProvider);
     final rate = profile?.rateLimit;
     final products = [
       (beeAssetsPromo(context), buildPromoTexts(context, l.aboutBeeAssets)),
@@ -302,7 +303,7 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                       ? l.mineCheckUpdateSubtitleDetecting
                       : progress.isActive
                           ? progress.status
-                          : (profile != null
+                          : (showDetails && profile != null
                               ? l.githubUpdateBoostedSubtitle
                               : null),
                   leading: const BeeLineIcon('RefreshCw'),
@@ -337,7 +338,7 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
             BeeSupportAction(
                 key: const ValueKey('support-github-community'),
                 title: l.githubCommunityTitle,
-                subtitle: communitySubtitle(),
+                subtitle: showDetails ? communitySubtitle() : null,
                 leading: const BeeLineIcon('LockKeyhole'),
                 trailing: profile != null &&
                         profile.primaryTier != GitHubHonorTier.none
@@ -350,7 +351,8 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
             BeeSupportAction(
                 key: const ValueKey('support-development'),
                 title: l.aboutSupportDevelopment,
-                subtitle: l.aboutSupportDevelopmentSubtitle,
+                subtitle:
+                    showDetails ? l.aboutSupportDevelopmentSubtitle : null,
                 leading: const BeeLineIcon('Heart'),
                 onTap: () => open(locale.languageCode == 'zh'
                     ? 'https://github.com/TNT-Likely/BeeCount/blob/main/docs/donate/README_ZH.md'
@@ -358,13 +360,13 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
             BeeSupportAction(
                 key: const ValueKey('support-feedback'),
                 title: l.mineFeedback,
-                subtitle: l.mineFeedbackSubtitle,
+                subtitle: showDetails ? l.mineFeedbackSubtitle : null,
                 leading: const BeeLineIcon('MessageSquare'),
                 onTap: _openingFeedback ? null : _openFeedback),
             BeeSupportAction(
                 key: const ValueKey('support-logs'),
                 title: l.logCenterTitle,
-                subtitle: l.logCenterSubtitle,
+                subtitle: showDetails ? l.logCenterSubtitle : null,
                 leading: const BeeLineIcon('Bug'),
                 onTap: () => _page(const LogCenterPage())),
           ]),
@@ -373,7 +375,7 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
               BeeSupportAction(
                   key: const ValueKey('support-gallery'),
                   title: 'V4 组件验收',
-                  subtitle: '基础组件与业务组件 · 仅调试版',
+                  subtitle: showDetails ? '基础组件与业务组件 · 仅调试版' : null,
                   leading: const BeeLineIcon('PanelsTopLeft'),
                   onTap: () => _page(const ComponentGalleryPage()))
             ]),

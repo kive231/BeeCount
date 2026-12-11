@@ -4,6 +4,9 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/models/note_history.dart';
 import 'package:beecount/pages/settings/appearance/skin_editor.dart';
 import 'package:beecount/pages/settings/appearance_settings_page.dart';
+import 'package:beecount/pages/settings/smart_billing/bindings/smart_billing_entries.dart';
+import 'package:beecount/pages/settings/smart_billing_page.dart';
+import 'package:beecount/providers/smart_billing_providers.dart';
 import 'package:beecount/pages/settings/language_settings_page.dart';
 import 'package:beecount/pages/settings/font_settings_page.dart';
 import 'package:beecount/pages/settings/personalize_page.dart';
@@ -33,6 +36,8 @@ void main() {
         "INSERT INTO ledgers(id,name,currency) VALUES(1,'外观验收','CNY')");
     container = ProviderContainer(overrides: [
       headerSkinsEnabledProvider.overrideWith((_) => true),
+      smartBillingAvailabilityProvider.overrideWithValue(
+          const SmartBillingAvailability(android: true, googlePlay: false)),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(LocalRepository(db))
     ]);
@@ -40,6 +45,7 @@ void main() {
       themeModeInitProvider,
       compactAmountInitProvider,
       showTransactionTimeInitProvider,
+      showSettingDetailsInitProvider,
       noteDisplayModeInitProvider,
       noteHistoryPreferencesInitProvider,
       incomeExpenseColorSchemeInitProvider,
@@ -154,6 +160,102 @@ void main() {
     expect(await db.customSelect('SELECT * FROM ledgers').get(), hasLength(1));
     expect(t.takeException(), isNull);
   });
+  testWidgets('细节诠释即时显示说明并在新容器恢复', (t) async {
+    await mount(t);
+    final s = l(t);
+    final toggle =
+        find.widgetWithText(BeeToggleRow, s.appearanceShowSettingDetails);
+    expect(find.text(s.appearanceSettingsPageSubtitle), findsNothing);
+    await reveal(t, s.appearanceShowSettingDetails);
+    expect(t.widget<BeeToggleRow>(toggle).value, isFalse);
+    final control = find.descendant(of: toggle, matching: find.byType(Switch));
+    final thumb = find.descendant(
+        of: control,
+        matching: find.byWidgetPredicate((widget) =>
+            widget is CustomPaint && widget.painter is ToggleablePainter));
+    double thumbPosition() =>
+        (t.widget<CustomPaint>(thumb).painter! as ToggleablePainter)
+            .position
+            .value;
+    final switchElement = t.element(control);
+    expect(thumbPosition(), 0);
+    await t.tap(control);
+    await t.pump();
+    expect(t.element(control), same(switchElement));
+    await t.pump(const Duration(milliseconds: 48));
+    expect(thumbPosition(), allOf(greaterThan(0), lessThan(1)));
+    await t.pumpAndSettle();
+    expect(thumbPosition(), 1);
+    final scroll = t.widget<ListView>(find.byType(ListView).first).controller!;
+    scroll.jumpTo(0);
+    await t.pumpAndSettle();
+    expect(find.text(s.appearanceSettingsPageSubtitle), findsOneWidget);
+    expect(prefs.getBool('showSettingDetails'), isTrue);
+
+    final restarted = ProviderContainer();
+    addTearDown(restarted.dispose);
+    await restarted.read(showSettingDetailsInitProvider.future);
+    expect(restarted.read(showSettingDetailsProvider), isTrue);
+
+    await reveal(t, s.appearanceShowSettingDetails);
+    final enabledSwitchElement = t.element(control);
+    await t.tap(toggle);
+    await t.pump();
+    expect(t.element(control), same(enabledSwitchElement));
+    await t.pump(const Duration(milliseconds: 48));
+    expect(thumbPosition(), allOf(greaterThan(0), lessThan(1)));
+    await t.pumpAndSettle();
+    expect(thumbPosition(), 0);
+    scroll.jumpTo(0);
+    await t.pumpAndSettle();
+    expect(find.text(s.appearanceSettingsPageSubtitle), findsNothing);
+    expect(prefs.getBool('showSettingDetails'), isFalse);
+  });
+
+  testWidgets('个性化开关的点击动效与自动关联标签一致', (t) async {
+    Future<List<List<double>>> sample(String label) async {
+      final row = find.widgetWithText(BeeToggleRow, label);
+      await t.scrollUntilVisible(row, 150,
+          scrollable: find.byType(Scrollable).first);
+      await Scrollable.ensureVisible(t.element(row), alignment: .5);
+      await t.pumpAndSettle();
+      final control = find.descendant(of: row, matching: find.byType(Switch));
+      final painter = find.descendant(
+          of: control,
+          matching: find.byWidgetPredicate((widget) =>
+              widget is CustomPaint && widget.painter is ToggleablePainter));
+      final motions = <List<double>>[];
+      for (final target in [control, find.text(label)]) {
+        for (var direction = 0; direction < 2; direction++) {
+          final center = t.getCenter(control);
+          final motion = <double>[];
+          await t.tap(target);
+          await t.pump();
+          for (var frame = 0; frame < 19; frame++) {
+            motion.add((t.widget<CustomPaint>(painter).painter!
+                    as ToggleablePainter)
+                .position
+                .value);
+            expect(t.getCenter(control), center, reason: '$label frame $frame');
+            await t.pump(const Duration(milliseconds: 16));
+          }
+          await t.pumpAndSettle(const Duration(milliseconds: 100));
+          motions.add(motion);
+        }
+      }
+      return motions;
+    }
+
+    container.read(smartBillingAutoTagsProvider.notifier).state = false;
+    await mount(t, child: const SmartBillingPage());
+    final labels =
+        AppLocalizations.of(t.element(find.byType(SmartBillingPage)));
+    final baseline = await sample(labels.smartBillingAutoTags);
+    await mount(t);
+    expect(await sample(labels.appearanceShowTransactionTime), baseline);
+    expect(await sample(labels.appearanceShowSettingDetails), baseline);
+  });
+
   for (final compact in [false, true]) {
     testWidgets('历史备注即时保存/无效值保护/关闭后位置保持 ${compact ? '320深色英文140%' : '398中文'}',
         (t) async {

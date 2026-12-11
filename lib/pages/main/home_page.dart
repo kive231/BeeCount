@@ -17,6 +17,7 @@ import 'home/widgets/home_header.dart';
 import '../shared/pickers/wheel_date_picker.dart';
 import 'home/bindings/transaction_list.dart';
 import '../transaction/search_page.dart';
+import '../transaction/search/bindings/transaction_search.dart';
 import '../ai/ai_chat_page.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/month_range.dart';
@@ -178,13 +179,27 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  void _openJournalSearch({bool batch = false, bool filters = false}) {
+  void _openJournalSearch(
+      {bool batch = false, bool filters = false, bool showAll = false}) {
+    var initialFilter = const TransactionSearchFilter();
+    if (showAll) {
+      final month = ref.read(selectedMonthProvider);
+      final period = periodForLabel(
+          month.year, month.month, ref.read(currentMonthStartDayProvider));
+      // The picker displays an inclusive end date.
+      final end = period.end;
+      initialFilter = TransactionSearchFilter(
+          start: period.start, end: DateTime(end.year, end.month, end.day - 1));
+    }
     _transactionListKey.currentState?.switchToStreamMode();
     Navigator.push(
         context,
         MaterialPageRoute(
             builder: (_) => SearchPage(
-                initialBatchMode: batch, initialOpenFilter: filters)));
+                initialBatchMode: batch,
+                initialOpenFilter: filters,
+                initialFilter: initialFilter,
+                showAll: showAll)));
   }
 
   void _openHomeTool(String value) {
@@ -305,23 +320,22 @@ class _HomePageState extends ConsumerState<HomePage> {
             onPoll: (poll) => openVoxPopPollPage(context, poll)),
         journal: HomeJournalFrame(
             key: _journalFrameKey,
-            initialPreview: initialPreview?.preview,
+            onAllTransactions: () => _openJournalSearch(showAll: true),
             onCalendar: () => _openHomeTool('calendar'),
             onFilter: () => _openJournalSearch(filters: true),
             onBatch: () => _openJournalSearch(batch: true),
-            childBuilder: (onPreviewReady) => HomeTransactionFeed(
-                  startupPreview: initialPreview,
-                  onPreviewReady: onPreviewReady,
-                  ledgerId: ledgerId,
-                  hideAmounts: hide,
-                  listKey: _transactionListKey,
-                  controller: _listController,
-                  onDateVisibilityChanged: _onHeaderVisibilityChanged,
-                  emptyWidget: BeeEmptyState(
-                    title: AppLocalizations.of(context).homeNoRecords,
-                    message: AppLocalizations.of(context).homeNoRecordsSubtext,
-                  ),
-                )),
+            child: HomeTransactionFeed(
+              startupPreview: initialPreview,
+              ledgerId: ledgerId,
+              hideAmounts: hide,
+              listKey: _transactionListKey,
+              controller: _listController,
+              onDateVisibilityChanged: _onHeaderVisibilityChanged,
+              emptyWidget: BeeEmptyState(
+                title: AppLocalizations.of(context).homeNoRecords,
+                message: AppLocalizations.of(context).homeNoRecordsSubtext,
+              ),
+            )),
       ),
     );
   }

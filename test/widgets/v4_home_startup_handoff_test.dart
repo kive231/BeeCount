@@ -194,7 +194,7 @@ void main() {
       expect(row.attachmentCount, 1);
       expect(row.accountName, 'USD account');
       expect(row.converted, isNotNull);
-      expect(find.text('42笔'), findsOneWidget);
+      expect(find.text('42笔', skipOffstage: false), findsNothing);
       expect(
           tester
               .widget<DaySectionHeader>(
@@ -235,7 +235,7 @@ void main() {
                 find.byType(TransactionListItem, skipOffstage: false).first)
             .nativeAmount,
         18);
-    expect(find.text('42笔'), findsOneWidget);
+    expect(find.text('42笔', skipOffstage: false), findsNothing);
     expect(find.byType(CircularProgressIndicator).hitTestable(), findsNothing);
     expect(repo.previews, 2);
     expect(tester.takeException(), isNull);
@@ -257,7 +257,7 @@ void main() {
     await waitForHome(tester);
     expect(repo.preparedCounts, [43],
         reason: 'No obsolete pre-recurring snapshot may reach Home');
-    expect(find.text('43笔'), findsOneWidget);
+    expect(find.text('43笔', skipOffstage: false), findsNothing);
     final list = tester.widget<TransactionList>(find.byType(TransactionList));
     expect(list.previewDayTotals!.values.single.income, 9);
     expect(list.previewDayTotals!.values.single.expense, 42 * 14);
@@ -278,7 +278,7 @@ void main() {
     expect(list.ledgerId, 2);
     expect(list.transactionsWithDetails, hasLength(1));
     expect(list.transactionsWithDetails!.single.t.ledgerId, 2);
-    expect(find.text('1笔'), findsOneWidget);
+    expect(find.text('1笔', skipOffstage: false), findsNothing);
     expect(repo.preparedCounts, [1]);
     expect(find.byType(CircularProgressIndicator).hitTestable(), findsNothing);
     expect(tester.takeException(), isNull);
@@ -299,7 +299,8 @@ void main() {
     repo.failPreview = false;
     await tester.tap(find.text('重试'));
     await waitForHome(tester);
-    expect(find.text('42笔'), findsOneWidget);
+    expect(repo.preparedCounts, [42]);
+    expect(find.text('42笔', skipOffstage: false), findsNothing);
     expect(tester.takeException(), isNull);
     await close(tester);
   });
@@ -313,7 +314,7 @@ void main() {
     repo.failSecondPreview = true;
     await mount(tester, const HomeStartupGate(child: HomePage()));
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('0笔'), findsOneWidget);
+    expect(find.text('0笔', skipOffstage: false), findsNothing);
     expect(find.byType(BeeEmptyState), findsOneWidget);
     expect(find.byType(CircularProgressIndicator).hitTestable(), findsNothing);
     expect(repo.previews, 1);

@@ -52,6 +52,52 @@ void main() {
     return txId;
   }
 
+  test('标签排行用本位币，按账本、日期及收支分别统计，多标签各计一次', () async {
+    final ledger = await seedLedger();
+    final anotherLedger = await seedLedger();
+    final travel = await repo.createTag(name: '旅行');
+    final work = await repo.createTag(name: '工作');
+    final start = DateTime(2026, 6, 1);
+    final end = DateTime(2026, 7, 1);
+    final tx = await seedTaggedTx(
+        ledgerId: ledger,
+        tagId: travel,
+        happenedAt: start,
+        amount: 10,
+        currencyCode: 'USD',
+        nativeAmount: 70);
+    await repo.addTagToTransaction(transactionId: tx, tagId: work);
+    await db.into(db.transactionTags).insert(
+        TransactionTagsCompanion.insert(transactionId: tx, tagId: travel));
+    await seedTaggedTx(
+        ledgerId: ledger, tagId: travel, happenedAt: start, amount: 20);
+    await seedTaggedTx(
+        ledgerId: ledger,
+        tagId: work,
+        happenedAt: start,
+        type: 'income',
+        amount: 30);
+    await seedTaggedTx(
+        ledgerId: ledger, tagId: travel, happenedAt: end, amount: 500);
+    await seedTaggedTx(
+        ledgerId: ledger,
+        tagId: travel,
+        happenedAt: start,
+        amount: 500,
+        excludeFromStats: true);
+    await seedTaggedTx(
+        ledgerId: anotherLedger, tagId: work, happenedAt: start, amount: 500);
+
+    final totals = await repo
+        .watchTagTotals(ledgerId: ledger, start: start, end: end)
+        .first;
+    expect(totals.map((tag) => (tag.name, tag.type, tag.total)), [
+      ('旅行', 'expense', 90.0),
+      ('工作', 'expense', 70.0),
+      ('工作', 'income', 30.0),
+    ]);
+  });
+
   test('getTagStats 带 [start,end) 只统计范围内交易,边界半开', () async {
     final lid = await seedLedger();
     final tagId = await repo.createTag(name: '旅行');
@@ -205,6 +251,26 @@ void main() {
             createdAt: DateTime.utc(2026, 1, 1),
           ));
     }
+
+    test('标签排行包含共享标签，合并同一同步标识的本地和共享关联', () async {
+      final ledger = await seedSharedLedger();
+      final day = DateTime(2026, 6, 10);
+      await seedSharedTx(ledgerId: ledger, txSyncId: 'first', happenedAt: day);
+      await seedSharedTx(ledgerId: ledger, txSyncId: 'second', happenedAt: day);
+      final stream = repo.watchTagTotals(
+          ledgerId: ledger, start: DateTime(2026, 6), end: DateTime(2026, 7));
+      final shared = (await stream.first).single;
+      expect(shared.id, syntheticIdForSyncId(tagSyncId));
+      expect(shared.total, 200);
+      final localTag = await repo.createTag(name: '本地标签', syncId: tagSyncId);
+      final txId = (await db.select(db.transactions).get()).first.id;
+      await repo.addTagToTransaction(transactionId: txId, tagId: localTag);
+
+      final merged = (await stream.first).single;
+      expect(merged.id, localTag);
+      expect(merged.syncId, tagSyncId);
+      expect(merged.total, 200);
+    });
 
     test('getTagStats 对 synthetic tag 同样按范围过滤', () async {
       final lid = await seedSharedLedger();

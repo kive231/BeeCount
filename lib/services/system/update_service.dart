@@ -101,7 +101,9 @@ class UpdateService {
         logger.info('UpdateService', '从URL提取的版本号: $version');
       }
 
-      final cachedApkPath = await UpdateCache.checkCachedApkForUrl(downloadUrl);
+      final fileName = version != null ? 'v$version' : 'BeeCount_Update';
+      final cachedApkPath =
+          await UpdateCache.checkCachedApkForUrl(downloadUrl, fileName);
 
       if (cachedApkPath != null) {
         logger.info('UpdateService', '找到缓存的APK: $cachedApkPath');
@@ -165,8 +167,6 @@ class UpdateService {
         );
       }
 
-      // 使用版本号作为文件名，如果没有提取到版本号则使用默认名称
-      final fileName = version != null ? 'v$version' : 'BeeCount_Update';
       final downloadResult = await UpdateDownloader.downloadApk(
         context,
         downloadUrl,

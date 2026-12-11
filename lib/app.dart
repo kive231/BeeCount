@@ -17,6 +17,7 @@ import 'pages/transaction/transaction_editor_page.dart';
 import 'providers.dart';
 import 'l10n/app_localizations.dart';
 import 'pages/shared/navigation/ledger_tab_bar.dart';
+import 'pages/shared/navigation/ledger_tab_pages.dart';
 import 'pages/shared/navigation/quick_add_actions.dart';
 import 'cloud/sync_service.dart';
 import 'cloud/transactions_sync_manager.dart';
@@ -813,20 +814,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
       },
       child: Scaffold(
         extendBody: true, // 让页面内容延伸到底部栏后面
-        // IndexedStack 靠 Offstage 藏起非当前页,而 **Offstage 不会停
-        // Ticker** —— 五个页面的 header 皮肤会同时满帧跑,在 ProMotion
-        // 机型上就是 5×120fps 的持续重绘,机器明显发烫。
-        //
-        // TickerMode 关掉后,非当前页的 AnimationController 被 mute(仍
-        // isAnimating,只是不再 tick),切回来自动恢复。动态皮肤是最先
-        // 暴露这个问题的,但收益覆盖所有页内动画。
-        body: IndexedStack(
-          index: idx,
-          children: [
-            for (var i = 0; i < _pages.length; i++)
-              TickerMode(enabled: i == idx, child: _pages[i]),
-          ],
-        ),
+        body: LedgerTabPages(index: idx, pages: _pages),
         bottomNavigationBar: LedgerTabBar(
           currentIndex: idx,
           primaryColor: primaryColor,

@@ -1017,7 +1017,7 @@
   "updateDownloadFailedTitle": "Не удалось скачать",
   "updateGoToGitHub": "Открыть GitHub",
   "updateCannotOpenLink": "Не удалось открыть ссылку",
-  "updateManualVisit": "Откройте ссылку в браузере:\\nhttps://github.com/TNT-Likely/BeeCount/releases",
+  "updateManualVisit": "Откройте ссылку в браузере:\n{url}",
   "updateNoLocalApkTitle": "Пакет обновления не найден",
   "updateInstallPackageTitle": "Установить пакет обновления",
   "updateMultiplePackagesTitle": "Найдено несколько пакетов обновления",

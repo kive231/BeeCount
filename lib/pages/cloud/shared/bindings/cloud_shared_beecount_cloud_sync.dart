@@ -17,6 +17,7 @@ import '../../../../styles/tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../cloud/sync/sync_engine.dart';
 import '../../../../services/system/logger_service.dart';
+import '../../../../services/update/update_source.dart';
 import '../../../auth/login_page.dart';
 import '../../../settings/log_center_page.dart';
 
@@ -100,7 +101,7 @@ class _CloudSharedSyncControlsState
   Future<void> _openUpgradeGuide(CloudVersionCompatibility compat) async {
     final lang = Localizations.localeOf(context).languageCode;
     final url = compat.upgradeTargetIsApp
-        ? kAppReleasesUrl
+        ? appReleasesUrl
         : (lang == 'zh' ? kCloudUpgradeGuideUrlZh : kCloudUpgradeGuideUrlEn);
     final uri = Uri.parse(url);
     await launchUrl(uri, mode: LaunchMode.externalApplication);

@@ -381,8 +381,8 @@ void main() {
     }.entries) {
       await fields(t, 'cc91-s3-${entry.key}', entry.value);
     }
-    await t.ensureVisible(find.byType(SwitchListTile));
-    await t.tap(find.byType(SwitchListTile));
+    await t.ensureVisible(find.byType(BeeSwitchTile));
+    await t.tap(find.byType(BeeSwitchTile));
     await t.tap(find.text(l.commonSave));
     await settle(t);
     final saved = runtime.saves.single;

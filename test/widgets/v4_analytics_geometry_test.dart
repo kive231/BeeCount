@@ -58,6 +58,88 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+  testWidgets('分类占比按图例绘制全部扇区，环心只显示选中项', (t) async {
+    var selected = 0;
+    const shares = [
+      BeeAnalyticsShare(label: '购物消费', fraction: .42, valueLabel: '42%'),
+      BeeAnalyticsShare(label: '餐饮美食', fraction: .28, valueLabel: '28%'),
+      BeeAnalyticsShare(label: '交通出行', fraction: .12, valueLabel: '12%'),
+      BeeAnalyticsShare(
+          label: '其他分类', fraction: .18, valueLabel: '18%', isOther: true),
+    ];
+    for (final brightness in Brightness.values) {
+      selected = 0;
+      await t.pumpWidget(MaterialApp(
+        theme: beeTheme(brightness: brightness),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => BeeAnalyticsProportion(
+              items: shares,
+              selected: selected,
+              onSelected: (i) => setState(() => selected = i),
+              hint: '点选分类，查看它在总额中的占比',
+            ),
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+      final chart = find.byType(BeeAnalyticsProportion);
+      final ring = find.descendant(
+        of: chart,
+        matching: find
+            .byWidgetPredicate((w) => w is CustomPaint && w.painter != null),
+      );
+      final context = t.element(chart);
+      final card = BeeCardTheme.of(context);
+      final accent = Theme.of(context).colorScheme.primary;
+      final expectedColors = [
+        accent,
+        Color.lerp(accent, card.surface, .36),
+        Color.lerp(accent, card.surface, .52),
+        card.soft,
+      ];
+      final arcs = paints..arc(color: card.soft);
+      for (var i = 0; i < shares.length; i++) {
+        final row = find.byKey(ValueKey('analytics-share-$i'));
+        final dot = find.descendant(
+          of: row,
+          matching: find.byWidgetPredicate((w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration! as BoxDecoration).shape == BoxShape.circle),
+        );
+        final color =
+            (t.widget<Container>(dot).decoration! as BoxDecoration).color;
+        expect(
+            color,
+            shares[i].isOther
+                ? Theme.of(context).hintColor.withValues(alpha: .25)
+                : expectedColors[i]);
+        arcs.arc(color: expectedColors[i]);
+      }
+      expect(ring, arcs);
+      expect(ring, paintsExactlyCountTimes(#drawArc, 5));
+      expect(find.descendant(of: ring, matching: find.text('42%')),
+          findsOneWidget);
+      expect(
+          find.descendant(of: ring, matching: find.text('28%')), findsNothing);
+
+      await t.tap(find.byKey(const ValueKey('analytics-share-1')));
+      await t.pumpAndSettle();
+      expect(find.descendant(of: ring, matching: find.text('28%')),
+          findsOneWidget);
+      expect(
+          find.descendant(of: ring, matching: find.text('42%')), findsNothing);
+      expect(ring, arcs);
+
+      await t.tap(find.byKey(const ValueKey('analytics-share-3')));
+      await t.pumpAndSettle();
+      expect(find.descendant(of: ring, matching: find.text('18%')),
+          findsOneWidget);
+      expect(ring, arcs);
+    }
+  });
+
   testWidgets('进度底槽不会继承宿主Material种子的紫色', (t) async {
     await t.pumpWidget(MaterialApp(
         theme: ThemeData(

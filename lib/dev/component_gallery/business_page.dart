@@ -500,7 +500,7 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                       onPressed: menu,
                       icon: const BeeLineIcon('Ellipsis'))
                 ]),
-            SwitchListTile(
+            BeeSwitchTile(
                 title: const Text('显示品牌'),
                 value: brand,
                 onChanged: (v) => setState(() => brand = v)),
@@ -527,7 +527,7 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                     ])))),
           ]),
         1 => Column(children: [
-            SwitchListTile(
+            BeeSwitchTile(
                 title: const Text('紧凑同屏汇总'),
                 value: homeSummaryCompact,
                 onChanged: (v) => setState(() => homeSummaryCompact = v)),
@@ -561,7 +561,7 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                     label: hidden ? '月预算 ••••' : '月预算 ¥5,000.00',
                     remaining: hidden ? '剩余 ••••' : '剩余 ¥1,713.50',
                     onTap: () => record('预算管理'))),
-            SwitchListTile(
+            BeeSwitchTile(
                 title: const Text('隐藏金额与折算'),
                 value: hidden,
                 onChanged: (v) => setState(() => hidden = v))

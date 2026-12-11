@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/db.dart';
 import '../data/repositories/local/local_repository.dart';
+import '../data/repositories/tag_repository.dart';
 import '../utils/shared_ledger_picker_filter.dart';
 import 'database_providers.dart';
 import 'shared_ledger_providers.dart';
@@ -48,8 +49,9 @@ final tagsForCurrentLedgerProvider = FutureProvider<List<Tag>>((ref) async {
 });
 
 /// 标签列表带统计信息 Provider（响应式）
-/// 返回每个标签及其关联的交易数量
-final tagsWithStatsProvider = StreamProvider<List<({Tag tag, int transactionCount})>>((ref) {
+/// 返回每个标签的交易数量和按账本汇总的金额。
+final tagsWithStatsProvider =
+    StreamProvider.autoDispose<List<TagLibraryStats>>((ref) {
   ref.watch(tagListRefreshProvider);
   // §7 决策 v25:Owner 资源不 mirror 主表,管理页直接读主 Tags。
   final repo = ref.watch(repositoryProvider);

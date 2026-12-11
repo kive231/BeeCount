@@ -160,7 +160,7 @@ class BeeRecurringBillCard extends StatelessWidget {
               Expanded(child: details.first),
               if (details.length > 1) ...[
                 const SizedBox(width: 12),
-              Expanded(child: details.last),
+                Expanded(child: details.last),
               ],
             ],
           );
@@ -214,17 +214,22 @@ class BeeRecurringBillCard extends StatelessWidget {
                       ]),
                 )),
                 const SizedBox(width: 6),
-                if (busy) ...[
-                  const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2)),
-                  const SizedBox(width: 4),
-                ],
+                if (busy)
+                  const Padding(
+                      padding: EdgeInsetsDirectional.only(end: 4),
+                      child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2)))
+                else
+                  const SizedBox.shrink(),
                 Semantics(
                     label: toggleLabel,
-                    child: Switch(
-                        value: enabled, onChanged: busy ? null : onToggle)),
+                    child: Opacity(
+                        opacity: busy || onToggle == null ? .4 : 1,
+                        child: BeeSwitch(
+                            value: enabled,
+                            onChanged: busy ? null : onToggle))),
               ]),
               const SizedBox(height: 18),
               buildPrimary(),

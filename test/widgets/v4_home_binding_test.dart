@@ -4,6 +4,7 @@ import 'package:beecount/pages/main/home/bindings/transaction_list.dart';
 import 'package:beecount/styles/header_skins.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:beecount/pages/main/home_page.dart';
+import 'package:beecount/pages/transaction/search_page.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -143,6 +144,151 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   }
+
+  for (final startDay in [1, 10]) {
+    testWidgets('首页全部明细默认按所选账期查询（起始日 $startDay）', (tester) async {
+      final interval = VisibilityDetectorController.instance.updateInterval;
+      VisibilityDetectorController.instance.updateInterval = Duration.zero;
+      addTearDown(() =>
+          VisibilityDetectorController.instance.updateInterval = interval);
+      await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 5,
+          note: '3286.5',
+          happenedAt: DateTime(2026, 11, 1));
+      await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 7,
+          happenedAt: DateTime(2026, 10, 31, 23, 59, 59));
+      await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 9,
+          happenedAt: DateTime(2026, 11, 10));
+      if (startDay != 1) {
+        await db.customStatement('UPDATE ledgers SET month_start_day = 10');
+      }
+      final count = startDay == 1 ? 3 : 4;
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+              theme: beeTheme(),
+              locale: const Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const HomePage())));
+      await tester.pumpAndSettle();
+
+      final l = AppLocalizations.of(tester.element(find.byType(HomePage)));
+      expect(
+          tester
+              .widget<BeeTransactionStreamHeader>(
+                find.byType(BeeTransactionStreamHeader),
+              )
+              .count,
+          isNull);
+      container.read(selectedMonthProvider.notifier).state = DateTime(2026, 10);
+      await tester.tap(find.text(l.v4HomeAllTransactions));
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchPage), findsOneWidget);
+      expect(find.text(l.v4HomeAllTransactions), findsOneWidget);
+      expect(find.text(l.searchResultsCount(count)), findsOneWidget);
+      expect(find.byType(BeeTransactionDayHeader), findsNWidgets(count - 1));
+      expect(find.byType(TransactionListItem), findsNWidgets(count));
+      expect(find.byType(BeeChoiceChip), findsNothing);
+
+      await tester.tap(find.byTooltip(l.searchFilterTitle));
+      await tester.pumpAndSettle();
+      expect(find.text(startDay == 1 ? '2026-10-01' : '2026-10-10'),
+          findsOneWidget);
+      expect(find.text(startDay == 1 ? '2026-10-31' : '2026-11-09'),
+          findsOneWidget);
+      await tester.tap(find.text(l.commonCancel));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '3286.5');
+      await tester.pumpAndSettle();
+      expect(find.text(l.searchResultsCount(startDay == 1 ? 1 : 2)),
+          findsOneWidget);
+      await tester.tap(find.byTooltip(l.commonRemove));
+      await tester.pumpAndSettle();
+      expect(find.text(l.searchResultsCount(count)), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchPage), findsNothing);
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+  }
+
+  testWidgets('全部明细滑动删除可取消，确认后刷新列表和汇总', (tester) async {
+    final interval = VisibilityDetectorController.instance.updateInterval;
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    addTearDown(
+        () => VisibilityDetectorController.instance.updateInterval = interval);
+    final id = await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 25,
+        note: 'Synthetic swipe target',
+        happenedAt: DateTime(2026, 10, 21));
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+            theme: beeTheme(),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const HomePage())));
+    await tester.pumpAndSettle();
+
+    final l = AppLocalizations.of(tester.element(find.byType(HomePage)));
+    await tester.tap(find.text(l.v4HomeAllTransactions));
+    await tester.pumpAndSettle();
+    final page = find.byType(SearchPage);
+    final swipe = find.byKey(const ValueKey('transaction-swipe'));
+    await tester.tap(find.text(l.searchBatchMode));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: page, matching: swipe), findsNothing);
+    await tester.tap(find.byTooltip(l.searchExitBatchMode));
+    await tester.pumpAndSettle();
+
+    final target =
+        find.descendant(of: page, matching: find.byKey(ValueKey(id)));
+    Future<void> openConfirmation() async {
+      await tester.drag(
+          find.descendant(of: target, matching: swipe), const Offset(-160, 0));
+      await tester.pumpAndSettle();
+      expect(find.text(l.deleteConfirmTitle), findsNothing);
+      await tester.tap(find.descendant(
+          of: target,
+          matching: find.byKey(const ValueKey('transaction-swipe-delete'))));
+      await tester.pumpAndSettle();
+      expect(find.text(l.deleteConfirmTitle), findsOneWidget);
+    }
+
+    await openConfirmation();
+    await tester.tap(find.text(l.commonCancel));
+    await tester.pumpAndSettle();
+    expect(find.text(l.searchResultsCount(3)), findsOneWidget);
+    expect(await repo.getTransactionById(id), isNotNull);
+
+    await openConfirmation();
+    await tester.tap(find.text(l.commonConfirm));
+    await tester.pumpAndSettle();
+    expect(target, findsNothing);
+    expect(find.text(l.searchResultsCount(2)), findsOneWidget);
+    expect(
+        tester.widget<BeeSearchSummary>(find.byType(BeeSearchSummary)).expense,
+        contains('3,286.50'));
+    expect(await repo.getTransactionById(id), isNull);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
 
   for (final width in [320.0, 398.0]) {
     testWidgets('首页分类图标与星期表头共用左边界 $width', (tester) async {
@@ -300,7 +446,7 @@ void main() {
     expect(header.top, closeTo(expected['streamHeader']['y'] as num, 1.5));
     expect(find.byType(BeeIcon), findsOneWidget);
     expect(find.text('蜜蜂记账'), findsOneWidget);
-    expect(find.text('2笔'), findsOneWidget);
+    expect(find.text('2笔', skipOffstage: false), findsNothing);
     expect(find.text('12,000.00'), findsOneWidget);
     expect(find.textContaining('5,000.00'), findsOneWidget);
     await tester.tap(find.text('日常生活'));
@@ -359,14 +505,14 @@ void main() {
     }
   }
 
-  testWidgets('首页隐私同时隐藏月汇总与预算金额，保留笔数', (tester) async {
+  testWidgets('首页隐私同时隐藏月汇总与预算金额', (tester) async {
     await open(tester);
     await tester.tap(find.byTooltip('隐藏金额'));
     await tester.pumpAndSettle();
     expect(find.textContaining('3,286.5', findRichText: true), findsNothing);
     expect(find.textContaining('1,713.5'), findsNothing);
     expect(find.textContaining('5,000'), findsNothing);
-    expect(find.text('2笔'), findsOneWidget);
+    expect(find.text('2笔', skipOffstage: false), findsNothing);
     expect(container.read(hideAmountsProvider), isTrue);
     expect(tester.takeException(), isNull);
     await close(tester);

@@ -59,40 +59,58 @@ class BeeTransactionStreamHeader extends StatelessWidget {
   const BeeTransactionStreamHeader(
       {super.key,
       required this.title,
-      required this.count,
-      required this.actions});
-  final String title, count;
+      this.count,
+      required this.actions,
+      this.onTitleTap});
+  final String title;
+  final String? count;
   final List<Widget> actions;
+  final VoidCallback? onTitleTap;
   @override
-  Widget build(BuildContext context) => Column(children: [
-        ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 43),
-            child: Row(children: [
-              Expanded(
-                  child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                    Flexible(
-                        flex: 3,
-                        child: Text(title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w600))),
-                    const SizedBox(width: 8),
-                    Flexible(
-                        child: Text(count,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: Theme.of(context).hintColor))),
-                  ])),
-              ...actions,
-            ])),
-        const Divider(height: 1, thickness: .6),
-      ]);
+  Widget build(BuildContext context) {
+    final label = Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Flexible(
+              flex: 3,
+              child: Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w600))),
+          if (count case final count?) ...[
+            const SizedBox(width: 8),
+            Flexible(
+                child: Text(count,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11, color: Theme.of(context).hintColor))),
+          ],
+        ]);
+    return Column(children: [
+      ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 43),
+          child: Row(children: [
+            Expanded(
+                child: onTitleTap == null
+                    ? label
+                    : Semantics(
+                        button: true,
+                        child: InkWell(
+                            onTap: onTitleTap,
+                            child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(minHeight: 48),
+                                child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: label))))),
+            ...actions,
+          ])),
+      const Divider(height: 1, thickness: .6),
+    ]);
+  }
 }
 
 class BeeTransactionDayHeader extends StatelessWidget {

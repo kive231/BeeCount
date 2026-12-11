@@ -2591,6 +2591,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceSkinAnimationDesc => 'Turn off to freeze animated skins on a still frame and save power';
 
   @override
+  String get appearanceShowSettingDetails => 'Show Setting Details';
+
+  @override
   String get appearanceShowTransactionTime => 'Show Transaction Time';
 
   @override
@@ -3415,7 +3418,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateCannotOpenLink => 'Cannot open link';
 
   @override
-  String get updateManualVisit => 'Please manually visit in browser:\\nhttps://github.com/TNT-Likely/BeeCount/releases';
+  String updateManualVisit(String url) {
+    return 'Please manually visit in browser:\n$url';
+  }
 
   @override
   String get updateNoLocalApkTitle => 'No Update Package Found';
@@ -9321,6 +9326,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v4InsightsTapBar => 'Tap a column to see its amount';
 
   @override
+  String get v4InsightsHoldBarForDetails => 'Hold the selected bar for 1.25 sec to see details';
+
+  @override
   String get v4InsightsAverageTitle => 'How the average is calculated';
 
   @override
@@ -9355,6 +9363,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get v4InsightsOtherCategories => 'Other categories';
+
+  @override
+  String get v4InsightsTagShare => 'Tag Share';
+
+  @override
+  String get v4InsightsTagRanking => 'Tag Ranking';
+
+  @override
+  String get v4InsightsOtherTags => 'Other tags';
+
+  @override
+  String get v4InsightsTagShareHint => 'Each tag includes the full amount of every transaction linked to it.';
+
+  @override
+  String get v4InsightsCollapseTags => 'Show fewer tags';
+
+  @override
+  String v4InsightsAllTags(int count) {
+    return 'All $count tags';
+  }
 
   @override
   String get v4InsightsSortedByAmount => 'Sorted by amount';

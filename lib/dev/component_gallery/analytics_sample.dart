@@ -142,7 +142,8 @@ class _AnalyticsSampleState extends State<AnalyticsSample> {
                           BeeAnalyticsShare(
                               label: '其他分类',
                               fraction: .219,
-                              valueLabel: '21.9%')
+                              valueLabel: '21.9%',
+                              isOther: true)
                         ],
                   selected: income ? 0 : selectedShare,
                   onSelected: (i) => setState(() => selectedShare = i),

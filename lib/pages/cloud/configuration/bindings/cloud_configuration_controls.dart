@@ -2185,7 +2185,7 @@ class _S3ConfigDialogState extends State<_S3ConfigDialog> {
               label: l.cloudS3BucketLabel,
               hint: l.cloudS3BucketHint,
               controller: bucketController),
-          SwitchListTile(
+          BeeSwitchTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.cloudS3UseSSLLabel,
                   style: const TextStyle(fontSize: 13)),

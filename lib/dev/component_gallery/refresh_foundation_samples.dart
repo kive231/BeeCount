@@ -208,7 +208,7 @@ class _SystemBarsSampleState extends State<SystemBarsSample> {
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SwitchListTile(
+        BeeSwitchTile(
             title: const Text('局部示例深色'),
             value: dark,
             onChanged: (v) => setState(() => dark = v)),

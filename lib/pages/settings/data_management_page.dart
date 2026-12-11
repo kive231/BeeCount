@@ -30,12 +30,13 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
         p = ref.watch(importProgressProvider);
+    final showDetails = ref.watch(showSettingDetailsProvider);
     final complete = !p.running && p.total > 0,
         allOk = complete && p.done == p.total && p.fail == 0;
     Widget menu(String title, String icon, Widget page, [String? subtitle]) =>
         BeeMenuRow(
             title: title,
-            subtitle: subtitle,
+            subtitle: showDetails ? subtitle : null,
             leading: BeeLineIcon(icon, size: 20),
             onTap: () => open(page));
     Widget section(String title, List<Widget> children) =>
@@ -80,7 +81,7 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
                     height: 1.6,
                     color: Theme.of(context).hintColor)),
             section(l.v4DataBills, [
-              const FullDataExportEntry(),
+              FullDataExportEntry(showSubtitle: showDetails),
               BeeFileTransferStatus(
                   title: importTitle,
                   subtitle: importSubtitle,
@@ -134,7 +135,7 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
                   onTap: isExporting ? null : previewExportAttachments),
               BeeFileTransferStatus(
                   title: l.attachmentExportTitle,
-                  subtitle: l.attachmentExportSubtitle,
+                  subtitle: showDetails ? l.attachmentExportSubtitle : null,
                   leading: const BeeLineIcon('Archive', size: 20),
                   state: isExporting
                       ? BeeFileTaskState.running
@@ -155,7 +156,7 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
                               exportProgress, exportTotal)),
               BeeFileTransferStatus(
                   title: l.attachmentImportTitle,
-                  subtitle: l.attachmentImportSubtitle,
+                  subtitle: showDetails ? l.attachmentImportSubtitle : null,
                   leading: const BeeLineIcon('FolderInput', size: 20),
                   state: isImporting
                       ? BeeFileTaskState.running

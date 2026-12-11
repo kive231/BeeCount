@@ -1,16 +1,21 @@
 import 'dart:math' as math;
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'category_ranking.dart';
 
 class BeeAnalyticsShare {
   const BeeAnalyticsShare(
-      {required this.label, required this.fraction, required this.valueLabel});
+      {required this.label,
+      required this.fraction,
+      required this.valueLabel,
+      this.isOther = false});
   final String label, valueLabel;
   final double fraction;
+  final bool isOther;
 }
 
-/// One selected theme-colored wedge; other categories remain neutral.
+/// Theme-colored slices with the selected category shown in the center.
 class BeeAnalyticsProportion extends StatelessWidget {
   const BeeAnalyticsProportion(
       {super.key,
@@ -29,6 +34,21 @@ class BeeAnalyticsProportion extends StatelessWidget {
         item = items[index],
         muted = Theme.of(context).hintColor,
         accent = Theme.of(context).colorScheme.primary;
+    final card = BeeCardTheme.of(context);
+    final additionalSteps = math.max(2, items.length - 2);
+    Color categoryColor(int index) {
+      if (index == 0) return accent;
+      final mix = .36 + .32 * (index - 1) / additionalSteps;
+      return Color.lerp(accent, card.surface, mix)!;
+    }
+
+    final slices = [
+      for (var i = 0; i < items.length; i++)
+        (
+          fraction: items[i].fraction,
+          color: items[i].isOther ? card.soft : categoryColor(i)
+        ),
+    ];
     return LayoutBuilder(builder: (context, bounds) {
       final compact = bounds.maxWidth < 280, diameter = compact ? 111.0 : 132.0;
       return Column(children: [
@@ -40,8 +60,7 @@ class BeeAnalyticsProportion extends StatelessWidget {
                   width: diameter,
                   height: diameter,
                   child: CustomPaint(
-                      painter: _SharePainter(
-                          item.fraction, accent, BeeCardTheme.of(context).soft),
+                      painter: _SharePainter(slices, card.soft),
                       child: Center(
                           child:
                               Column(mainAxisSize: MainAxisSize.min, children: [
@@ -75,9 +94,9 @@ class BeeAnalyticsProportion extends StatelessWidget {
                                 height: 5,
                                 decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: i == index
-                                        ? accent
-                                        : muted.withValues(alpha: .25))),
+                                    color: items[i].isOther
+                                        ? muted.withValues(alpha: .25)
+                                        : slices[i].color)),
                             const SizedBox(width: 6),
                             Expanded(
                                 child: Text(items[i].label,
@@ -103,25 +122,35 @@ class BeeAnalyticsProportion extends StatelessWidget {
 }
 
 class _SharePainter extends CustomPainter {
-  _SharePainter(this.fraction, this.accent, this.track);
-  final double fraction;
-  final Color accent, track;
+  _SharePainter(this.slices, this.track);
+  final List<({double fraction, Color color})> slices;
+  final Color track;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * .114;
+    const fullTurn = 2 * math.pi;
+    final strokeWidth = size.width * .114;
     final arc = (Offset.zero & size).deflate(size.width * .106);
-    canvas.drawArc(arc, 0, 2 * math.pi, false, pen..color = track);
-    if (fraction.isFinite) {
-      canvas.drawArc(arc, -math.pi / 2, fraction.clamp(0, 1) * 2 * math.pi,
-          false, pen..color = accent);
+    Paint stroke(Color color) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..color = color;
+
+    canvas.drawArc(arc, 0, fullTurn, false, stroke(track));
+    var filled = 0.0;
+    for (final slice in slices) {
+      if (!slice.fraction.isFinite || slice.fraction <= 0) continue;
+      final portion = math.min(slice.fraction, 1 - filled);
+      canvas.drawArc(arc, filled * fullTurn - math.pi / 2, portion * fullTurn,
+          false, stroke(slice.color));
+      filled += portion;
+      if (filled >= 1) break;
     }
   }
 
   @override
   bool shouldRepaint(covariant _SharePainter old) =>
-      fraction != old.fraction || accent != old.accent || track != old.track;
+      track != old.track || !listEquals(slices, old.slices);
 }
 
 /// Explicit detail and expansion targets; prepared icons include custom images.

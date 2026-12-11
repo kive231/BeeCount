@@ -118,7 +118,7 @@ class _SyncHealthSampleState extends State<SyncHealthSample> {
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SwitchListTile(
+        BeeSwitchTile(
             title: const Text('播放检查中动效'),
             value: animate,
             onChanged: (v) => setState(() => animate = v)),

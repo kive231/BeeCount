@@ -25,8 +25,11 @@ class SearchPage extends ConsumerStatefulWidget {
       {super.key,
       this.initialBatchMode = false,
       this.initialFilter = const TransactionSearchFilter(),
-      this.initialOpenFilter = false});
+      this.initialOpenFilter = false,
+      this.statsOnly = false,
+      this.showAll = false});
   final bool initialBatchMode, initialOpenFilter;
+  final bool showAll, statsOnly;
   final TransactionSearchFilter initialFilter;
   @override
   ConsumerState<SearchPage> createState() => _SearchPageState();
@@ -51,6 +54,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         repository: ref.read(repositoryProvider),
         ledgerId: ledgerId,
         initialBatch: widget.initialBatchMode,
+        showAll: widget.showAll,
+        statsOnly: widget.statsOnly,
         categoryLabel: (c) =>
             CategoryUtils.displayName(c?.name, l, kind: c?.kind ?? 'expense'));
     _data!.filter = widget.initialFilter;
@@ -80,10 +85,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   Future<void> _write(Future<int> Function() action,
-      String Function(int) success, String Function(String) failure) async {
+      String Function(int) success, String Function(String) failure,
+      {bool batch = true}) async {
     final c = _data!;
     if (_writing ||
-        c.selected.isEmpty ||
+        (batch && c.selected.isEmpty) ||
         ref.read(currentLedgerIdProvider) != c.ledgerId) {
       return;
     }
@@ -97,7 +103,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       ref.read(tagListRefreshProvider.notifier).state++;
       PostProcessor.sync(ref, ledgerId: c.ledgerId);
       if (mounted && identical(_data, c)) {
-        c.afterWrite();
+        if (batch) c.afterWrite();
         await c.refresh();
         if (mounted) {
           showBeeToast(context, success(count), tone: BeeTone.success);
@@ -193,6 +199,24 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     } finally {
       if (mounted) setState(() => _writing = false);
     }
+  }
+
+  Future<void> _deleteRow(
+      TransactionSearchController controller, int transactionId) async {
+    if (!mounted || !identical(_data, controller) || controller.batch) return;
+    final l = AppLocalizations.of(context);
+    await _write(() async {
+      final repo = ref.read(repositoryProvider);
+      final transaction = await repo.getTransactionById(transactionId);
+      if (transaction?.ledgerId != controller.ledgerId ||
+          !mounted ||
+          !identical(_data, controller) ||
+          ref.read(currentLedgerIdProvider) != controller.ledgerId) {
+        throw StateError('Transaction scope changed');
+      }
+      await repo.deleteTransaction(transactionId);
+      return 1;
+    }, (_) => l.ledgersDeleted, l.searchBatchDeleteFailed, batch: false);
   }
 
   Future<void> _delete() async {
@@ -303,7 +327,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       ]),
                 body: Column(children: [
                   BeePageHeader(
-                      title: c.batch ? l.searchBatchMode : l.v4SearchTitle,
+                      title: c.batch
+                          ? l.searchBatchMode
+                          : widget.showAll
+                              ? l.v4HomeAllTransactions
+                              : l.v4SearchTitle,
                       leading: BackButton(
                           onPressed: _writing
                               ? null
@@ -347,24 +375,28 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                                   enabled: !_writing,
                                   onChanged: c.search,
                                   onSubmitted: (_) => c.remember()),
-                              const SizedBox(height: 8),
-                              Wrap(spacing: 6, runSpacing: 6, children: [
-                                BeeChoiceChip(
-                                    compact: true,
-                                    label: l.searchFilterTitle,
-                                    selected: false,
-                                    leading: const BeeLineIcon(
-                                        'SlidersHorizontal',
-                                        size: 12),
-                                    onSelected:
-                                        _writing ? null : (_) => _filters()),
-                                ..._filterChips(c, l)
-                              ]),
+                              if (!widget.showAll) ...[
+                                const SizedBox(height: 8),
+                                Wrap(spacing: 6, runSpacing: 6, children: [
+                                  BeeChoiceChip(
+                                      compact: true,
+                                      label: l.searchFilterTitle,
+                                      selected: false,
+                                      leading: const BeeLineIcon(
+                                          'SlidersHorizontal',
+                                          size: 12),
+                                      onSelected:
+                                          _writing ? null : (_) => _filters()),
+                                  ..._filterChips(c, l)
+                                ]),
+                              ],
                             ])),
                   Expanded(
                       child: SearchResults(
                           data: c,
                           writing: _writing,
+                          onDelete:
+                              widget.showAll ? (id) => _deleteRow(c, id) : null,
                           onScope: _filters,
                           onQuery: (query) {
                             _text.text = query;

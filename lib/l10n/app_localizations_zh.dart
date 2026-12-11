@@ -2591,6 +2591,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceSkinAnimationDesc => '关闭后动态皮肤停在静止画面，更省电';
 
   @override
+  String get appearanceShowSettingDetails => '细节诠释功能';
+
+  @override
   String get appearanceShowTransactionTime => '显示交易时间';
 
   @override
@@ -3415,7 +3418,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateCannotOpenLink => '无法打开链接';
 
   @override
-  String get updateManualVisit => '请手动在浏览器中访问：\\nhttps://github.com/TNT-Likely/BeeCount/releases';
+  String updateManualVisit(String url) {
+    return '请手动在浏览器中访问：\n$url';
+  }
 
   @override
   String get updateNoLocalApkTitle => '未找到更新包';
@@ -9307,6 +9312,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4InsightsTapBar => '点柱形，查看对应收支';
 
   @override
+  String get v4InsightsHoldBarForDetails => '长按选中柱形 1.25 秒查看明细';
+
+  @override
   String get v4InsightsAverageTitle => '平均值怎么算';
 
   @override
@@ -9341,6 +9349,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get v4InsightsOtherCategories => '其他分类';
+
+  @override
+  String get v4InsightsTagShare => '标签占比';
+
+  @override
+  String get v4InsightsTagRanking => '标签排行';
+
+  @override
+  String get v4InsightsOtherTags => '其他标签';
+
+  @override
+  String get v4InsightsTagShareHint => '同一笔账单的金额计入每个关联标签';
+
+  @override
+  String get v4InsightsCollapseTags => '收起标签';
+
+  @override
+  String v4InsightsAllTags(int count) {
+    return '全部 $count 个标签';
+  }
 
   @override
   String get v4InsightsSortedByAmount => '按金额排序';
@@ -13573,6 +13601,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get appearanceSkinAnimationDesc => '關閉後動態面板停在靜止畫面，更省電';
 
   @override
+  String get appearanceShowSettingDetails => '細節詮釋功能';
+
+  @override
   String get appearanceShowTransactionTime => '顯示交易時間';
 
   @override
@@ -14397,7 +14428,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get updateCannotOpenLink => '無法開啟連結';
 
   @override
-  String get updateManualVisit => '請手動在瀏覽器中存取：\\nhttps://github.com/TNT-Likely/BeeCount/releases';
+  String updateManualVisit(String url) {
+    return '請手動在瀏覽器中存取：\n$url';
+  }
 
   @override
   String get updateNoLocalApkTitle => '未找到更新包';
@@ -20289,6 +20322,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4InsightsTapBar => '點柱形，檢視對應收支';
 
   @override
+  String get v4InsightsHoldBarForDetails => '長按選取的柱形 1.25 秒查看明細';
+
+  @override
   String get v4InsightsAverageTitle => '平均值怎麼算';
 
   @override
@@ -20323,6 +20359,26 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get v4InsightsOtherCategories => '其他分類';
+
+  @override
+  String get v4InsightsTagShare => '標籤占比';
+
+  @override
+  String get v4InsightsTagRanking => '標籤排行';
+
+  @override
+  String get v4InsightsOtherTags => '其他標籤';
+
+  @override
+  String get v4InsightsTagShareHint => '同一筆交易的金額計入每個關聯標籤';
+
+  @override
+  String get v4InsightsCollapseTags => '收合標籤';
+
+  @override
+  String v4InsightsAllTags(int count) {
+    return '全部 $count 個標籤';
+  }
 
   @override
   String get v4InsightsSortedByAmount => '按金額排序';

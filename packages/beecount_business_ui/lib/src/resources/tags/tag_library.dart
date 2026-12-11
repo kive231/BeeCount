@@ -3,12 +3,13 @@ import 'package:beecount_ui/beecount_ui.dart';
 import '../../transactions/transaction_presentation.dart';
 
 class BeeTagLibraryItem {
-  const BeeTagLibraryItem({required this.tag, required this.count});
+  const BeeTagLibraryItem({required this.tag, required this.count, this.amount});
   final BeeTagData tag;
   final String count;
+  final String? amount;
 }
 
-/// Controlled library grid. The host supplies live counts, navigation and writes.
+/// Controlled library grid. The host supplies live stats, navigation and writes.
 class BeeTagLibrary extends StatelessWidget {
   const BeeTagLibrary(
       {super.key,
@@ -72,6 +73,13 @@ class BeeTagLibrary extends StatelessWidget {
                                                     fontWeight:
                                                         FontWeight.w600)))
                                       ])),
+                                  if (item.amount case final amount?)
+                                    Text(amount,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600)),
                                   Row(children: [
                                     Expanded(
                                         child: Text(item.count,

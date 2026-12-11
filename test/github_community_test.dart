@@ -379,6 +379,8 @@ void main() {
 
   group('UpdateChecker with GitHub token & rate-limit handling', () {
     test('sends Bearer token when configured and detects update', () async {
+      const assetUrl =
+          'https://github.com/kive231/BeeCount/releases/download/v9.9.9/beecount-9.9.9.apk';
       await GitHubTokenStore.saveToken('ghp_update_token_9999');
       final adapter = _FakeHttpAdapter((options) {
         return _jsonBody(
@@ -388,7 +390,7 @@ void main() {
             'assets': [
               {
                 'name': 'beecount-9.9.9.apk',
-                'browser_download_url': 'https://example.com/beecount-9.9.9.apk',
+                'browser_download_url': assetUrl,
               },
             ],
           },
@@ -406,6 +408,11 @@ void main() {
       );
       expect(result.hasUpdate, isTrue);
       expect(result.version, '9.9.9');
+      expect(result.downloadUrl, assetUrl);
+      expect(
+        adapter.requests.single.uri.toString(),
+        'https://api.github.com/repos/kive231/BeeCount/releases/latest',
+      );
       expect(
         adapter.requests.first.headers['Authorization'],
         'Bearer ghp_update_token_9999',

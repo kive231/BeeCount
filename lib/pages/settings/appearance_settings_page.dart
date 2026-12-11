@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +33,7 @@ class AppearanceSettingsPage extends ConsumerStatefulWidget {
 class _AppearanceSettingsPageState
     extends ConsumerState<AppearanceSettingsPage> {
   final scroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +54,7 @@ class _AppearanceSettingsPageState
         language = ref.watch(languageProvider),
         mode = ref.watch(themeModeProvider),
         skinId = ref.watch(headerSkinProvider);
+    final showDetails = ref.watch(showSettingDetailsProvider);
     final paid = ref.watch(premiumSkinsProvider);
     final paidSkin = paid.selectedSkin;
     final currentSkin = activeSkinId(skinId, paid);
@@ -75,7 +79,7 @@ class _AppearanceSettingsPageState
             {bool dot = false}) =>
         BeeMenuRow(
             title: title,
-            subtitle: subtitle,
+            subtitle: showDetails ? subtitle : null,
             leading: dot
                 ? FeatureDot(anchor: 'header_skin', child: BeeLineIcon(icon))
                 : BeeLineIcon(icon),
@@ -107,10 +111,15 @@ class _AppearanceSettingsPageState
               controller: scroll,
               padding: const EdgeInsets.all(17),
               children: [
-            Text(l.appearanceSettingsPageSubtitle,
-                style: TextStyle(
-                    fontSize: 12, color: Theme.of(context).hintColor)),
-            const SizedBox(height: 12),
+            // Keep the switch rows mounted as the description appears.
+            if (showDetails)
+              Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(l.appearanceSettingsPageSubtitle,
+                      style: TextStyle(
+                          fontSize: 12, color: Theme.of(context).hintColor)))
+            else
+              const SizedBox.shrink(),
             group([
               entry(
                   'SunMoon',
@@ -165,6 +174,10 @@ class _AppearanceSettingsPageState
             ]),
             const SizedBox(height: 16),
             group([
+              _AppearancePreferenceToggle(
+                  title: l.appearanceShowSettingDetails,
+                  leading: const BeeLineIcon('Info'),
+                  preference: showSettingDetailsProvider),
               entry(
                   'Banknote',
                   l.appearanceAmountFormat,
@@ -190,13 +203,12 @@ class _AppearanceSettingsPageState
                       ],
                       (v) =>
                           ref.read(compactAmountProvider.notifier).state = v)),
-              BeeToggleRow(
+              _AppearancePreferenceToggle(
                   title: l.appearanceShowTransactionTime,
                   leading: const BeeLineIcon('Clock'),
-                  subtitle: l.appearanceShowTransactionTimeDesc,
-                  value: ref.watch(showTransactionTimeProvider),
-                  onChanged: (v) =>
-                      ref.read(showTransactionTimeProvider.notifier).state = v),
+                  subtitle:
+                      showDetails ? l.appearanceShowTransactionTimeDesc : null,
+                  preference: showTransactionTimeProvider),
               entry(
                   'PencilLine',
                   l.appearanceNoteDisplay,
@@ -288,5 +300,61 @@ class _AppearanceSettingsPageState
     if (selected != null && mounted) {
       await applyBaseCurrencySelection(context, ref, selected);
     }
+  }
+}
+
+class _AppearancePreferenceToggle extends ConsumerStatefulWidget {
+  const _AppearancePreferenceToggle({
+    required this.title,
+    required this.leading,
+    required this.preference,
+    this.subtitle,
+  });
+
+  final String title;
+  final Widget leading;
+  final String? subtitle;
+  final StateProvider<bool> preference;
+
+  @override
+  ConsumerState<_AppearancePreferenceToggle> createState() =>
+      _AppearancePreferenceToggleState();
+}
+
+class _AppearancePreferenceToggleState
+    extends ConsumerState<_AppearancePreferenceToggle> {
+  bool? _pendingValue;
+  Timer? _applyTimer;
+
+  void _setValue(bool value) {
+    final preference = ref.read(widget.preference.notifier);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _applyTimer?.cancel();
+      setState(() => _pendingValue = null);
+      preference.state = value;
+      return;
+    }
+
+    setState(() => _pendingValue = value);
+    _applyTimer?.cancel();
+    // Let the Material 3 switch finish its 300 ms motion before refreshing
+    // descriptions or transaction rows that observe this preference.
+    _applyTimer = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _pendingValue = null);
+      // A tap also takes effect if the user leaves while the switch is moving.
+      if (preference.mounted) preference.state = value;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = ref.watch(widget.preference);
+    return BeeToggleRow(
+      title: widget.title,
+      leading: widget.leading,
+      subtitle: widget.subtitle,
+      value: _pendingValue ?? value,
+      onChanged: _setValue,
+    );
   }
 }

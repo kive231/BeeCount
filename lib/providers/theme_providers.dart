@@ -343,6 +343,17 @@ final showTransactionTimeInitProvider = FutureProvider<void>((ref) async {
   });
 });
 
+final showSettingDetailsProvider = StateProvider<bool>((ref) => false);
+
+final showSettingDetailsInitProvider = FutureProvider<void>((ref) async {
+  final prefs = await SharedPreferences.getInstance();
+  ref.read(showSettingDetailsProvider.notifier).state =
+      prefs.getBool('showSettingDetails') ?? false;
+  ref.listen<bool>(showSettingDetailsProvider, (_, next) async {
+    await prefs.setBool('showSettingDetails', next);
+  });
+});
+
 // 备注显示方式 Provider(默认分类优先)
 // 'category' = 分类名为主,备注挂括号小灰字(当前样式)
 // 'note'     = 备注优先,有备注显示备注、无备注显示分类名

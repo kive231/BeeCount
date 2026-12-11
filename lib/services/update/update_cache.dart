@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../system/logger_service.dart';
@@ -11,68 +13,24 @@ class UpdateCache {
   static const String _cachedApkPathKey = 'cached_apk_path';
   static const String _cachedApkVersionKey = 'cached_apk_version';
 
+  static Future<File> apkFileForUrl(String downloadUrl, String fileName) async {
+    final externalDirectory =
+        Platform.isAndroid ? await getExternalStorageDirectory() : null;
+    final directory =
+        externalDirectory ?? await getApplicationDocumentsDirectory();
+    // 同版本的不同仓库或不同架构产物各有独立的缓存文件。
+    final source = sha256.convert(utf8.encode(downloadUrl));
+    return File('${directory.path}/BeeCount_${fileName}_$source.apk');
+  }
+
   /// 检查是否有缓存的APK文件对应给定的下载URL
-  static Future<String?> checkCachedApkForUrl(String downloadUrl) async {
+  static Future<String?> checkCachedApkForUrl(
+    String downloadUrl,
+    String fileName,
+  ) async {
     try {
-      // 从URL中提取版本信息
-      final uri = Uri.parse(downloadUrl);
-      final fileName = uri.pathSegments.last;
-      logger.info('UpdateCache', '检查缓存APK，URL文件名: $fileName');
-
-      // 获取下载目录
-      Directory? downloadDir;
-      if (Platform.isAndroid) {
-        downloadDir = await getExternalStorageDirectory();
-      }
-      downloadDir ??= await getApplicationDocumentsDirectory();
-
-      // 从URL文件名提取版本号（格式如 beecount-0.8.1.apk）
-      String? version;
-      final versionMatch = RegExp(r'beecount-([0-9]+\.[0-9]+\.[0-9]+)\.apk')
-          .firstMatch(fileName);
-      if (versionMatch != null) {
-        version = versionMatch.group(1);
-        logger.info('UpdateCache', '从URL提取的版本号: $version');
-      }
-
-      if (version == null) {
-        logger.warning('UpdateCache', '无法从URL中提取版本号: $downloadUrl');
-        return null;
-      }
-
-      // 在下载目录中查找对应版本的BeeCount APK
-      // 文件名格式应该是 BeeCount_v{version}.apk
-      final targetFileName = 'BeeCount_v$version.apk';
-      final expectedFilePath = '${downloadDir.path}/$targetFileName';
-      final file = File(expectedFilePath);
-
-      if (await file.exists()) {
-        final fileSize = await file.length();
-        logger.info('UpdateCache', '找到缓存的APK: ${file.path}, 大小: $fileSize字节');
-        return file.path;
-      } else {
-        logger.info('UpdateCache', '缓存APK不存在: $expectedFilePath');
-
-        // 也检查一下旧的文件名格式作为备选
-        final files = downloadDir.listSync();
-        for (final checkFile in files) {
-          if (checkFile is File &&
-              checkFile.path.contains('BeeCount') &&
-              checkFile.path.endsWith('.apk') &&
-              checkFile.path.contains(version)) {
-            // 验证文件是否存在且可读
-            if (await checkFile.exists()) {
-              final fileSize = await checkFile.length();
-              logger.info('UpdateCache',
-                  '找到旧格式的缓存APK: ${checkFile.path}, 大小: $fileSize字节');
-              return checkFile.path;
-            }
-          }
-        }
-      }
-
-      logger.info('UpdateCache', '未找到版本 $version 的缓存APK');
-      return null;
+      final file = await apkFileForUrl(downloadUrl, fileName);
+      return await file.exists() ? file.path : null;
     } catch (e) {
       logger.error('UpdateCache', '检查缓存APK失败', e);
       return null;

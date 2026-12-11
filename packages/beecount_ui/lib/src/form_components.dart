@@ -105,6 +105,89 @@ class _BeeSearchFieldState extends State<BeeSearchField> {
                               : null))));
 }
 
+/// The on/off switch used by BeeCount settings and forms.
+class BeeSwitch extends StatelessWidget {
+  const BeeSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final accent = theme.colorScheme.primary;
+    const scale = 36 / 52;
+
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: Center(
+        child: Transform.scale(
+          scale: scale,
+          child: Switch(
+            value: value,
+            onChanged: onChanged,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            trackOutlineWidth: const WidgetStatePropertyAll(1 / scale),
+            trackOutlineColor:
+                WidgetStatePropertyAll(value ? accent : theme.hintColor),
+            trackColor: WidgetStatePropertyAll(value ? accent : cards.soft),
+            thumbColor: const WidgetStatePropertyAll(Colors.transparent),
+            thumbIcon: WidgetStatePropertyAll(Icon(
+              Icons.circle,
+              size: 14 / scale,
+              color: value ? theme.colorScheme.onPrimary : theme.hintColor,
+            )),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BeeSwitchTile extends StatelessWidget {
+  const BeeSwitchTile({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    this.contentPadding,
+    this.dense,
+  });
+
+  final Widget title;
+  final Widget? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final EdgeInsetsGeometry? contentPadding;
+  final bool? dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onChanged != null;
+    return MergeSemantics(
+      child: ListTile(
+        title: title,
+        subtitle: subtitle,
+        contentPadding: contentPadding,
+        dense: dense,
+        enabled: enabled,
+        onTap: enabled ? () => onChanged!(!value) : null,
+        trailing: Opacity(
+          opacity: enabled ? 1 : .4,
+          child: BeeSwitch(value: value, onChanged: onChanged),
+        ),
+      ),
+    );
+  }
+}
+
 class BeeToggleRow extends StatelessWidget {
   const BeeToggleRow(
       {super.key,
@@ -120,10 +203,7 @@ class BeeToggleRow extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context), cards = BeeCardTheme.of(context);
-    final accent = theme.colorScheme.primary;
-    final ink = theme.colorScheme.onPrimary;
-    const scale = 36 / 52;
+    final theme = Theme.of(context);
     return MergeSemantics(
         child: Semantics(
             toggled: value,
@@ -160,34 +240,7 @@ class BeeToggleRow extends StatelessWidget {
                                 ]
                               ])),
                           const SizedBox(width: 12),
-                          SizedBox(
-                              width: 44,
-                              height: 44,
-                              child: Center(
-                                  child: Transform.scale(
-                                      scale: scale,
-                                      child: Switch(
-                                          value: value,
-                                          onChanged: onChanged,
-                                          materialTapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                          trackOutlineWidth:
-                                              WidgetStatePropertyAll(1 / scale),
-                                          trackOutlineColor:
-                                              WidgetStatePropertyAll(value
-                                                  ? accent
-                                                  : theme.hintColor),
-                                          trackColor: WidgetStatePropertyAll(
-                                              value ? accent : cards.soft),
-                                          thumbColor:
-                                              const WidgetStatePropertyAll(
-                                                  Colors.transparent),
-                                          thumbIcon: WidgetStatePropertyAll(
-                                              Icon(Icons.circle,
-                                                  size: 14 / scale,
-                                                  color: value
-                                                      ? ink
-                                                      : theme.hintColor))))))
+                          BeeSwitch(value: value, onChanged: onChanged)
                         ]))))));
   }
 }

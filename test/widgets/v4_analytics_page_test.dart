@@ -7,6 +7,7 @@ import 'package:beecount/pages/main/analytics_page.dart';
 import 'package:beecount/pages/main/analytics/widgets/analytics_content.dart';
 import 'package:beecount/pages/main/analytics/bindings/analytics_data.dart';
 import 'package:beecount/pages/main/analytics/widgets/analytics_ranking.dart';
+import 'package:beecount/pages/main/analytics/widgets/analytics_tags.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -276,6 +277,36 @@ void main() {
     expect(chart.items.single.fraction, 1);
     expect(chart.items.single.valueLabel, '100.0%');
     expect(chart.selected, 0);
+    await close(t);
+  });
+  testWidgets('标签占比与排行排除 AI 和图片记账并重新计算占比', (t) async {
+    final ai = await repo.createTag(name: 'AI 记账');
+    final image = await repo.createTag(name: '图片记账');
+    final traditionalImage = await repo.createTag(name: '圖片記帳');
+    final englishAi = await repo.createTag(name: 'AI');
+    final lunch = await repo.createTag(name: '午餐');
+    final dinner = await repo.createTag(name: '晚饭');
+    await repo.addTagsToTransaction(
+        transactionId: 1, tagIds: [ai, image, englishAi, lunch]);
+    await repo.addTagsToTransaction(
+        transactionId: 3, tagIds: [ai, traditionalImage, dinner]);
+
+    await open(t);
+    final pie = find.byType(AnalyticsTagPie);
+    final ranking = find.descendant(
+        of: find.byType(AnalyticsTagRanking),
+        matching: find.byType(BeeAnalyticsRankingList));
+    await ready(t, pie);
+    final chart = t.widget<BeeAnalyticsProportion>(find.descendant(
+        of: pie, matching: find.byType(BeeAnalyticsProportion)));
+    expect(chart.items.map((item) => (item.label, item.valueLabel)),
+        [('午餐', '89.5%'), ('晚饭', '10.5%')]);
+    expect(
+        t
+            .widget<BeeAnalyticsRankingList>(ranking)
+            .items
+            .map((item) => (item.label, item.description)),
+        [('午餐', '89.5%'), ('晚饭', '10.5%')]);
     await close(t);
   });
   testWidgets('原始读取失败可重试不改金融数据', (t) async {

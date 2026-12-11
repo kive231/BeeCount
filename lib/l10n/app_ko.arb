@@ -911,7 +911,7 @@
   "updateDownloadFailedTitle": "다운로드 실패",
   "updateGoToGitHub": "GitHub로 이동",
   "updateCannotOpenLink": "링크를 열 수 없습니다",
-  "updateManualVisit": "브라우저에서 직접 방문해 주세요:\\nhttps://github.com/TNT-Likely/BeeCount/releases",
+  "updateManualVisit": "브라우저에서 직접 방문해 주세요:\n{url}",
   "updateNoLocalApkTitle": "업데이트 패키지를 찾을 수 없습니다",
   "updateInstallPackageTitle": "업데이트 패키지 설치",
   "updateMultiplePackagesTitle": "여러 개의 업데이트 패키지를 발견했습니다",

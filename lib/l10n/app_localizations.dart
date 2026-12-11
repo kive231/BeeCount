@@ -4888,6 +4888,12 @@ abstract class AppLocalizations {
   /// **'Turn off to freeze animated skins on a still frame and save power'**
   String get appearanceSkinAnimationDesc;
 
+  /// No description provided for @appearanceShowSettingDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Setting Details'**
+  String get appearanceShowSettingDetails;
+
   /// No description provided for @appearanceShowTransactionTime.
   ///
   /// In en, this message translates to:
@@ -6463,8 +6469,8 @@ abstract class AppLocalizations {
   /// No description provided for @updateManualVisit.
   ///
   /// In en, this message translates to:
-  /// **'Please manually visit in browser:\\nhttps://github.com/TNT-Likely/BeeCount/releases'**
-  String get updateManualVisit;
+  /// **'Please manually visit in browser:\n{url}'**
+  String updateManualVisit(String url);
 
   /// No description provided for @updateNoLocalApkTitle.
   ///
@@ -17488,6 +17494,12 @@ abstract class AppLocalizations {
   /// **'Tap a column to see its amount'**
   String get v4InsightsTapBar;
 
+  /// No description provided for @v4InsightsHoldBarForDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the selected bar for 1.25 sec to see details'**
+  String get v4InsightsHoldBarForDetails;
+
   /// No description provided for @v4InsightsAverageTitle.
   ///
   /// In en, this message translates to:
@@ -17559,6 +17571,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other categories'**
   String get v4InsightsOtherCategories;
+
+  /// No description provided for @v4InsightsTagShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag Share'**
+  String get v4InsightsTagShare;
+
+  /// No description provided for @v4InsightsTagRanking.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag Ranking'**
+  String get v4InsightsTagRanking;
+
+  /// No description provided for @v4InsightsOtherTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Other tags'**
+  String get v4InsightsOtherTags;
+
+  /// No description provided for @v4InsightsTagShareHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each tag includes the full amount of every transaction linked to it.'**
+  String get v4InsightsTagShareHint;
+
+  /// No description provided for @v4InsightsCollapseTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer tags'**
+  String get v4InsightsCollapseTags;
+
+  /// No description provided for @v4InsightsAllTags.
+  ///
+  /// In en, this message translates to:
+  /// **'All {count} tags'**
+  String v4InsightsAllTags(int count);
 
   /// No description provided for @v4InsightsSortedByAmount.
   ///

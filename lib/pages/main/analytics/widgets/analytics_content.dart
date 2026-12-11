@@ -5,11 +5,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../category/category_manage_page.dart';
+import '../../../tag/tag_manage_page.dart';
 import '../../../../providers.dart';
 import '../../../../utils/format_money.dart';
 import '../bindings/analytics_data.dart';
 import 'analytics_ranking.dart';
+import 'analytics_tags.dart';
 import 'analytics_trend.dart';
+
+String _normalizeTagName(String name) =>
+    name.replaceAll(RegExp(r'\s+'), '').toLowerCase();
+
+final _excludedTagNames = {
+  for (final locale in AppLocalizations.supportedLocales)
+    ...[
+      _normalizeTagName(lookupAppLocalizations(locale).tagDefaultAiBilling),
+      _normalizeTagName(lookupAppLocalizations(locale).tagDefaultImageBilling),
+    ],
+};
 
 class AnalyticsContent extends ConsumerWidget {
   const AnalyticsContent(
@@ -43,6 +56,21 @@ class AnalyticsContent extends ConsumerWidget {
         unconverted =
             ref.watch(ledgerUnconvertedForeignTxCountProvider).valueOrNull ?? 0,
         foreign = ref.watch(ledgerForeignTxCountProvider).valueOrNull ?? 0;
+    final tagScope = (
+      ledgerId: ref.watch(currentLedgerIdProvider),
+      start: data.start,
+      end: data.end
+    );
+    final periodTags = data.empty || type == 'balance'
+        ? null
+        : ref.watch(analyticsTagTotalsProvider(tagScope));
+    final tags = periodTags?.valueOrNull
+            ?.where((tag) =>
+                tag.type == type &&
+                !_excludedTagNames.contains(_normalizeTagName(tag.name)))
+            .toList() ??
+        const [];
+    final tagTotal = tags.fold(0.0, (sum, tag) => sum + tag.total);
     final customEndInclusive =
         data.end.subtract(const Duration(days: 1));
     final period = scope == 'all'
@@ -138,6 +166,23 @@ class AnalyticsContent extends ConsumerWidget {
           const SizedBox(height: 16),
           child
         ]));
+    Widget manageAction(String label, VoidCallback onPressed) => TextButton(
+        style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(0, 24),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            foregroundColor: theme.hintColor),
+        onPressed: onPressed,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10))),
+          const BeeLineIcon('ChevronRight', size: 12)
+        ]));
+    final sortedByAmount = Text(l.v4InsightsSortedByAmount,
+        style: TextStyle(fontSize: 10, color: theme.hintColor));
     final children = <Widget>[
       if (unconverted > 0)
         BeeSurface(
@@ -239,13 +284,7 @@ class AnalyticsContent extends ConsumerWidget {
                 l.v4InsightsCategoryShare,
                 AnalyticsPie(
                     key: ValueKey((scope, month, type, data)), data: data),
-                action: TextButton(
-                    style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 24),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        foregroundColor: theme.hintColor),
-                    onPressed: () async {
+                action: manageAction(l.categoryTitle, () async {
                       await Navigator.push(
                           context,
                           MaterialPageRoute<void>(
@@ -254,15 +293,7 @@ class AnalyticsContent extends ConsumerWidget {
                       if (context.mounted) {
                         ref.read(statsRefreshProvider.notifier).state++;
                       }
-                    },
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Flexible(
-                          child: Text(l.categoryTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 10))),
-                      const BeeLineIcon('ChevronRight', size: 12)
-                    ]))),
+                    })),
           card(
               l.analyticsCategoryRanking,
               AnalyticsRanking(
@@ -270,8 +301,44 @@ class AnalyticsContent extends ConsumerWidget {
                   data: data,
                   scope: scope,
                   month: month),
-              action: Text(l.v4InsightsSortedByAmount,
-                  style: TextStyle(fontSize: 10, color: theme.hintColor)))
+              action: sortedByAmount),
+          if (periodTags?.hasError == true)
+            card(
+                l.v4InsightsTagShare,
+                BeeStatus(
+                    label: l.commonError,
+                    tone: BeeTone.error,
+                    action: BeeButton(
+                        label: l.v4RecordingRetry,
+                        onPressed: () => ref.invalidate(
+                            analyticsTagTotalsProvider(tagScope))))),
+          if (tagTotal > 0) ...[
+            card(
+                l.v4InsightsTagShare,
+                AnalyticsTagPie(
+                    key: ValueKey((tagScope, type)),
+                    tags: tags,
+                    total: tagTotal,
+                    hide: hide),
+                action: ledger?.isShared == true && ledger?.myRole != 'owner'
+                    ? null
+                    : manageAction(
+                        l.tagManageTitle,
+                        () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) => const TagManagePage())))),
+            card(
+                l.v4InsightsTagRanking,
+                AnalyticsTagRanking(
+                    key: ValueKey((tagScope, type)),
+                    tags: tags,
+                    total: tagTotal,
+                    hide: hide,
+                    start: data.start,
+                    end: data.end),
+                action: sortedByAmount)
+          ]
         ]
       ],
       BeeSurface(

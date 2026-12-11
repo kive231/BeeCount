@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/settings/smart_billing_page.dart';
 import 'package:beecount/providers/attachment_settings_providers.dart';
+import 'package:beecount/providers/theme_providers.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 
 void main() {
@@ -16,8 +17,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(
-      child: MaterialApp(
+    await tester.pumpWidget(ProviderScope(
+      overrides: [showSettingDetailsProvider.overrideWith((ref) => true)],
+      child: const MaterialApp(
         locale: Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

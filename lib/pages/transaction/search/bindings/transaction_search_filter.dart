@@ -27,8 +27,16 @@ class TransactionSearchFilterDialog extends StatefulWidget {
 
 class _FilterState extends State<TransactionSearchFilterDialog> {
   late Category? category = widget.initial.category;
-  late int? account = widget.initial.accountId, tag = widget.initial.tagId;
-  late String? kind = widget.initial.kind;
+  late int? account = widget.initial.accountId;
+  late int? tag = widget.initial.tagSyncId == null ||
+          widget.tags.any((t) => t.id == widget.initial.tagId)
+      ? widget.initial.tagId
+      : widget.tags
+              .where((t) => t.syncId == widget.initial.tagSyncId)
+              .firstOrNull
+              ?.id ??
+          widget.initial.tagId;
+  late String? kind = widget.initial.kind, tagSyncId = widget.initial.tagSyncId;
   late DateTime? start = widget.initial.start, end = widget.initial.end;
   late SearchAmountBasis basis = widget.initial.basis;
   late final minimum =
@@ -47,11 +55,14 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
       ? l.searchNotSet
       : '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   Future<void> _pickDate(bool first) async {
+    final now = DateTime.now();
+    final initialEnd = widget.initial.end;
     final date = await showWheelDatePicker(context,
-        initial: (first ? start : end) ?? DateTime.now(),
+        initial: (first ? start : end) ?? now,
         mode: WheelDatePickerMode.ymd,
         minDate: DateTime(2000),
-        maxDate: DateTime.now());
+        maxDate:
+            initialEnd != null && initialEnd.isAfter(now) ? initialEnd : now);
     if (date != null && mounted) {
       setState(() {
         if (first) {
@@ -81,6 +92,7 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
             category: category,
             accountId: account,
             tagId: tag,
+            tagSyncId: tagSyncId,
             kind: kind,
             minimum: min,
             maximum: max,
@@ -195,7 +207,10 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
                   l.exportCsvHeaderTags,
                   tag,
                   {for (final t in widget.tags) t.id: t.name},
-                  (v) => setState(() => tag = v)),
+                  (v) => setState(() {
+                        if (tag != v) tagSyncId = null;
+                        tag = v;
+                      })),
               const SizedBox(height: 12),
               _select<String>(
                   l.exportCsvHeaderType,

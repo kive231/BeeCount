@@ -5,6 +5,7 @@ import '../../pages/shared/dialogs/app_dialogs.dart';
 import '../../styles/tokens.dart';
 import '../system/logger_service.dart';
 import 'github_mirror_service.dart';
+import 'update_source.dart';
 
 /// 更新对话框管理类
 class UpdateDialogs {
@@ -259,11 +260,9 @@ class UpdateDialogs {
 
   /// 启动GitHub Releases页面
   static Future<void> launchGitHubReleases(BuildContext context) async {
-    const url = 'https://github.com/TNT-Likely/BeeCount/releases';
+    final uri = Uri.parse(appReleasesUrl);
     try {
-      if (await canLaunchUrl(Uri.parse(url))) {
-        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-      } else {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         throw Exception('Cannot open link');
       }
     } catch (e) {
@@ -274,7 +273,7 @@ class UpdateDialogs {
         await AppDialog.info(
           context,
           title: AppLocalizations.of(context).updateCannotOpenLinkTitle,
-          message: AppLocalizations.of(context).updateManualVisit,
+          message: AppLocalizations.of(context).updateManualVisit(appReleasesUrl),
         );
       }
     }

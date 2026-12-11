@@ -61,7 +61,12 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(BeeMenuRow), findsNWidgets(2));
       final l = AppLocalizations.of(t.element(find.byType(AutomationPage)));
+      expect(find.text(l.automationPageSubtitle), findsNothing);
+      expect(find.text(l.mineRecurringTransactionsSubtitle), findsNothing);
+      container.read(showSettingDetailsProvider.notifier).state = true;
+      await t.pumpAndSettle();
       expect(find.text(l.automationPageSubtitle), findsOneWidget);
+      expect(find.text(l.mineRecurringTransactionsSubtitle), findsOneWidget);
       await t.tap(find.text(l.mineRecurringTransactions));
       await t.pumpAndSettle();
       expect(find.byType(RecurringTransactionPage), findsOneWidget);

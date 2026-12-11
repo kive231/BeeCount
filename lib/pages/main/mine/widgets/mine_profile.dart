@@ -335,8 +335,9 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
     final community = ref.watch(githubCommunityProvider);
     final communityProfile = community.isBound ? community.profile : null;
     final activeTier = communityProfile?.primaryTier ?? GitHubHonorTier.none;
-    final showHalo = community.prefs.showHaloAndBadge &&
-        activeTier != GitHubHonorTier.none;
+    final showHalo =
+        community.prefs.showHaloAndBadge && activeTier != GitHubHonorTier.none;
+    final showDetails = ref.watch(showSettingDetailsProvider);
     final showGreeting = community.prefs.showCustomGreeting &&
         communityProfile != null &&
         activeTier != GitHubHonorTier.none;
@@ -357,7 +358,7 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
           greeting: name.isEmpty ? null : _greeting(l10n).text,
           subtitle: showGreeting
               ? communityGreetingSubtitle(l10n, communityProfile)
-              : l10n.mineSlogan,
+              : (showDetails ? l10n.mineSlogan : null),
           clipAvatar: !showHalo,
           avatar: showHalo
               ? CommunityAvatarHalo(
@@ -393,7 +394,7 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
             signed: false),
         prefix: getCurrencySymbol(ledger?.currency ?? 'CNY'),
         stats: '',
-        balanceLabel: l10n.mineCurrentBalance,
+        balanceLabel: showDetails ? l10n.mineCurrentBalance : null,
         currencyLabel: ledger?.currency ?? 'CNY',
         amountColor: balance < 0 ? BeeTokens.error(context) : null,
         days: '${counts?.dayCount ?? 0}',

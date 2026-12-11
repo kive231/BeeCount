@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/l10n/app_localizations_en.dart';
+import 'package:beecount/services/update/update_cache.dart';
 import 'package:beecount/services/update/update_downloader.dart';
 import 'package:beecount/services/update/update_result.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,30 @@ class _LocalHttp extends HttpOverrides {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('update cache keys include the release repository', () async {
+    final directory = await Directory.systemTemp.createTemp('beecount-update-');
+    addTearDown(() => directory.delete(recursive: true));
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+    messenger.setMockMethodCallHandler(pathProvider, (_) async => directory.path);
+    addTearDown(() => messenger.setMockMethodCallHandler(pathProvider, null));
+
+    const upstream =
+        'https://github.com/TNT-Likely/BeeCount/releases/download/v9.9.9/beecount-9.9.9.apk';
+    const fork =
+        'https://github.com/kive231/BeeCount/releases/download/v9.9.9/beecount-9.9.9.apk';
+    const fileName = 'v9.9.9';
+    await File('${directory.path}/BeeCount_v9.9.9.apk').create();
+    final upstreamFile = await UpdateCache.apkFileForUrl(upstream, fileName);
+    await upstreamFile.create();
+    expect(await UpdateCache.checkCachedApkForUrl(fork, fileName), isNull);
+
+    final forkFile = await UpdateCache.apkFileForUrl(fork, fileName);
+    await forkFile.create();
+    expect(await UpdateCache.checkCachedApkForUrl(fork, fileName), forkFile.path);
+  });
+
   testWidgets(
       'original updater makes owned local HTTP request and cancellation never installs',
       (t) async {
@@ -41,6 +66,8 @@ void main() {
     await t.runAsync(() async {
       server.listen((request) async {
         expect(request.uri.path, '/qa-synthetic-update');
+        expect(request.headers.value(HttpHeaders.refererHeader),
+            'https://github.com/kive231/BeeCount/releases');
         if (!received.isCompleted) received.complete();
         request.response.contentLength = 1024 * 1024;
         try {

@@ -1247,6 +1247,7 @@
   "appearanceAmountFormatCompactDesc": "Abbreviate large amounts, e.g. 12.3K (only affects account balance)",
   "appearanceSkinAnimation": "Skin Animation",
   "appearanceSkinAnimationDesc": "Turn off to freeze animated skins on a still frame and save power",
+  "appearanceShowSettingDetails": "Show Setting Details",
   "appearanceShowTransactionTime": "Show Transaction Time",
   "appearanceShowTransactionTimeDesc": "Display time in transaction list, allow time selection when editing",
   "appearanceNoteDisplay": "Note display",
@@ -1579,7 +1580,12 @@
   "updateDownloadFailedTitle": "Download Failed",
   "updateGoToGitHub": "Go to GitHub",
   "updateCannotOpenLink": "Cannot open link",
-  "updateManualVisit": "Please manually visit in browser:\\nhttps://github.com/TNT-Likely/BeeCount/releases",
+  "updateManualVisit": "Please manually visit in browser:\n{url}",
+  "@updateManualVisit": {
+    "placeholders": {
+      "url": { "type": "String" }
+    }
+  },
   "updateNoLocalApkTitle": "No Update Package Found",
   "updateInstallPackageTitle": "Install Update Package",
   "updateMultiplePackagesTitle": "Found Multiple Update Packages",
@@ -4809,6 +4815,7 @@
   "v4InsightsCategoryShare": "Category share",
   "v4InsightsShareHint": "Tap a category to view its share of the total",
   "v4InsightsTapBar": "Tap a column to see its amount",
+  "v4InsightsHoldBarForDetails": "Hold the selected bar for 1.25 sec to see details",
   "v4InsightsAverageTitle": "How the average is calculated",
   "v4InsightsAverageDays": "Uses elapsed days in this period, including days without entries. Future dates are excluded.",
   "v4InsightsAverageMonths": "Uses elapsed months in this year, including months without entries. Future months are excluded.",
@@ -4821,6 +4828,17 @@
   "v4InsightsPreviousPeriod": "Previous period",
   "v4InsightsNextPeriod": "Next period",
   "v4InsightsOtherCategories": "Other categories",
+  "v4InsightsTagShare": "Tag Share",
+  "v4InsightsTagRanking": "Tag Ranking",
+  "v4InsightsOtherTags": "Other tags",
+  "v4InsightsTagShareHint": "Each tag includes the full amount of every transaction linked to it.",
+  "v4InsightsCollapseTags": "Show fewer tags",
+  "v4InsightsAllTags": "All {count} tags",
+  "@v4InsightsAllTags": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "v4InsightsSortedByAmount": "Sorted by amount",
   "v4InsightsNoData": "Choose another period or use the tabs above to switch between expenses, income and balance.",
   "v4InsightsTrendTitle": "{type} trend",

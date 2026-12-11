@@ -3,6 +3,8 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../providers/theme_providers.dart'
+    show showSettingDetailsProvider;
 import '../../../ai/ai_settings_page.dart';
 import '../../../automation/auto_billing_settings_page.dart';
 import '../../shortcuts_guide_page.dart';
@@ -43,10 +45,11 @@ class SmartBillingEntries extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context),
         policy = ref.watch(smartBillingAvailabilityProvider);
+    final showDetails = ref.watch(showSettingDetailsProvider);
     Widget row(String icon, String title, String desc, VoidCallback tap) =>
         BeeMenuRow(
             title: title,
-            subtitle: desc,
+            subtitle: showDetails ? desc : null,
             leading: BeeLineIcon(icon, size: 20),
             onTap: tap);
     void open(Widget page) =>

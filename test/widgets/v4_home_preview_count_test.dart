@@ -33,34 +33,23 @@ void main() {
   late BeeDatabase db;
   late _CountFeedRepository repo;
   late ProviderContainer container;
-  final requests = <({Completer<void> gate, int ledger, int count})>[];
+  var countRequests = 0;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    requests.clear();
+    countRequests = 0;
     db = BeeDatabase.forTesting(NativeDatabase.memory());
     repo = _CountFeedRepository(db);
     await db.customStatement(
         "INSERT INTO ledgers(id,name,currency) VALUES(1,'Synthetic pressure','CNY'),(2,'Empty','CNY')");
-    final firstCountRead = Completer<void>();
     container = ProviderContainer(overrides: [
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo),
       countsForLedgerProvider.overrideWith((ref, ledger) async {
-        ref.watch(statsRefreshProvider);
-        // Capture a genuine repository result, then deliberately delay its
-        // delivery. The first request reads 0 before the synthetic import.
-        final counts = await repo.getCountsForLedger(ledgerId: ledger);
-        final gate = Completer<void>();
-        requests.add((gate: gate, ledger: ledger, count: counts.txCount));
-        if (!firstCountRead.isCompleted) firstCountRead.complete();
-        await gate.future;
-        return counts;
+        countRequests++;
+        return repo.getCountsForLedger(ledgerId: ledger);
       }),
     ]);
-    unawaited(container.read(countsForLedgerProvider(1).future));
-    await firstCountRead.future;
-    expect(requests.single.count, 0);
     final date = DateTime(2026, 10, 26, 12).millisecondsSinceEpoch ~/ 1000;
     await db.customStatement(
         "INSERT INTO tags(id,name) VALUES(1,'Complete synthetic label')");
@@ -78,40 +67,21 @@ void main() {
   tearDown(() async {
     container.dispose();
     if (!repo.fullGate.isCompleted) repo.fullGate.complete();
-    for (final request in requests) {
-      if (!request.gate.isCompleted) request.gate.complete();
-    }
     await db.close();
     logger.disposeForTesting();
   });
 
   testWidgets(
-      'first complete 20 atomically show real 15000 count; late stale counts are rejected and live 15001 supersedes preview',
+      'large ledger shows complete preview rows without requesting a header count',
       (tester) async {
     final listKey = GlobalKey<TransactionListState>();
     final controller = FlutterListViewController();
     addTearDown(controller.dispose);
-    var sampledInitialRows = false;
-    Future<void> flush(
-        [int count = 15, bool verifyInitialCount = false]) async {
+    Future<void> flush([int count = 15]) async {
       for (var i = 0; i < count; i++) {
         await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 10)));
         await tester.pump(const Duration(milliseconds: 16));
-        if (verifyInitialCount &&
-            (listKey.currentState?.loadedTransactionCount ?? 0) > 0) {
-          sampledInitialRows = true;
-          final l = AppLocalizations.of(
-              tester.element(find.byType(HomeJournalFrame)));
-          expect(
-              tester
-                  .widget<BeeTransactionStreamHeader>(
-                      find.byType(BeeTransactionStreamHeader))
-                  .count,
-              l.tagTransactionCount(15000),
-              reason:
-                  'Every frame with published preview rows must already have its full count');
-        }
       }
     }
 
@@ -127,72 +97,35 @@ void main() {
                         onCalendar: () {},
                         onFilter: () {},
                         onBatch: () {},
-                        childBuilder: (onPreviewReady) => HomeTransactionFeed(
+                        child: HomeTransactionFeed(
                             ledgerId: ref.watch(currentLedgerIdProvider),
                             hideAmounts: false,
                             listKey: listKey,
-                            controller: controller,
-                            onPreviewReady: onPreviewReady),
+                            controller: controller),
                       ))),
         )));
-    await flush(30, true);
-    expect(sampledInitialRows, isTrue);
-    final l =
-        AppLocalizations.of(tester.element(find.byType(HomeJournalFrame)));
-    String headerCount() => tester
-        .widget<BeeTransactionStreamHeader>(
-            find.byType(BeeTransactionStreamHeader))
-        .count;
-    expect(requests, hasLength(2),
-        reason: 'Preview invalidates the old in-flight count generation');
-    expect(requests[1].count, 15000);
+    await flush(30);
+    expect(countRequests, 0);
     expect(listKey.currentState!.showingPreview, isTrue);
     expect(listKey.currentState!.loadedTransactionCount, 20);
-    expect(headerCount(), l.tagTransactionCount(15000));
     expect(
         tester
-            .widgetList<BeeTransactionRow>(
-                find.byType(BeeTransactionRow, skipOffstage: false))
-            .every(
-                (row) => row.tags.single.label == 'Complete synthetic label'),
+            .widget<BeeTransactionStreamHeader>(
+              find.byType(BeeTransactionStreamHeader),
+            )
+            .count,
+        isNull);
+    final rows = find.byType(BeeTransactionRow, skipOffstage: false);
+    expect(rows, findsWidgets);
+    expect(
+        tester.widgetList<BeeTransactionRow>(rows).every(
+            (row) => row.tags.single.label == 'Complete synthetic label'),
         isTrue);
 
-    requests[0].gate.complete(); // Old 0 arrives after the complete preview.
-    await flush();
-    expect(headerCount(), l.tagTransactionCount(15000));
-    requests[1].gate.complete();
-    await flush();
-    expect(headerCount(), l.tagTransactionCount(15000));
-
-    await repo.addTransaction(
-        ledgerId: 1,
-        type: 'income',
-        amount: 1,
-        happenedAt: DateTime(2026, 10, 26, 13));
-    container.read(statsRefreshProvider.notifier).state++;
-    await flush();
-    expect(requests, hasLength(3));
-    expect(requests[2].count, 15001);
-    expect(headerCount(), l.tagTransactionCount(15000),
-        reason: 'Loading retains the most recent published count');
-    requests[2].gate.complete();
-    await flush();
-    expect(headerCount(), l.tagTransactionCount(15001),
-        reason: 'Live count replaces the initial preview fallback');
-
-    container.read(statsRefreshProvider.notifier).state++;
-    await flush();
-    expect(requests, hasLength(4));
-    expect(headerCount(), l.tagTransactionCount(15001),
-        reason: 'Another refresh must not fall back to the old 15000 preview');
     container.read(currentLedgerIdProvider.notifier).state = 2;
     await flush();
-    expect(headerCount(), l.tagTransactionCount(0));
-    requests[3].gate.complete();
-    await flush();
-    expect(headerCount(), l.tagTransactionCount(0),
-        reason:
-            'Late previous-ledger counts cannot replace the current ledger');
+    expect(countRequests, 0);
+    expect(listKey.currentState!.loadedTransactionCount, 0);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     repo.fullGate.complete();

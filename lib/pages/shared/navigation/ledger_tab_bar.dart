@@ -61,6 +61,8 @@ class LedgerTabBar extends ConsumerWidget {
     final artwork = active ? runtime.navigationArtwork(context) : null;
     final inactiveColor = isDark ? Colors.white70 : Colors.black54;
 
+    final reduceMotion = MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context);
     const barHeight = 56.0;
 
     return SizedBox(
@@ -91,6 +93,25 @@ class LedgerTabBar extends ConsumerWidget {
                           child: SkinAnimationScope(
                               child:
                                   skin!.tabBarBuilder!(primaryColor, isDark)))),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Row(children: [
+                      _TabHighlight(
+                        selected: currentIndex < 2,
+                        second: currentIndex == 1,
+                        color: primaryColor,
+                        reduceMotion: reduceMotion,
+                      ),
+                      const Spacer(),
+                      _TabHighlight(
+                        selected: currentIndex >= 2,
+                        second: currentIndex == 3,
+                        color: primaryColor,
+                        reduceMotion: reduceMotion,
+                      ),
+                    ]),
+                  ),
+                ),
                 Row(
                   children: [
                     _buildTabItem(0, Icons.receipt_long_outlined,
@@ -131,48 +152,44 @@ class LedgerTabBar extends ConsumerWidget {
     final iconColor = isActive ? primaryColor : inactiveColor;
 
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTabTap == null ? null : () => onTabTap!(index),
-        child: Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: _tabPadding,
-            decoration: BoxDecoration(
-              color: isActive
-                  ? primaryColor.withValues(alpha: 0.12)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // 新功能红点挂在图标上(不是整个 tab),这样位置跟着图标走、
-                // 不会因为 label 长短漂移
-                dotAnchor == null
-                    ? Icon(isActive ? activeIcon : icon,
-                        color: iconColor, size: 22)
-                    : FeatureDot(
-                        anchor: dotAnchor,
-                        offset: const Offset(-2, 0),
-                        child: Icon(isActive ? activeIcon : icon,
-                            color: iconColor, size: 22),
-                      ),
-                const SizedBox(height: 1),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: isActive ? primaryColor : inactiveColor,
-                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+      child: Semantics(
+        selected: isActive,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTabTap == null ? null : () => onTabTap!(index),
+          child: Center(
+            child: Padding(
+              padding: _tabPadding,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // 新功能红点挂在图标上(不是整个 tab),这样位置跟着图标走、
+                  // 不会因为 label 长短漂移
+                  dotAnchor == null
+                      ? Icon(isActive ? activeIcon : icon,
+                          color: iconColor, size: 22)
+                      : FeatureDot(
+                          anchor: dotAnchor,
+                          offset: const Offset(-2, 0),
+                          child: Icon(isActive ? activeIcon : icon,
+                              color: iconColor, size: 22),
+                        ),
+                  const SizedBox(height: 1),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: false,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: isActive ? primaryColor : inactiveColor,
+                      fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -240,44 +257,108 @@ class LedgerTabBar extends ConsumerWidget {
     }
 
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTabTap == null ? null : () => onTabTap!(index),
-        child: Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: _tabPadding,
-            decoration: BoxDecoration(
-              color: isActive
-                  ? primaryColor.withValues(alpha: 0.12)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // 新功能红点的第一级 —— 新功能大多在「我的」这条线下面,
-                // 用户第一眼能看到的就是这里。
-                FeatureDot(
-                  anchor: 'tab_mine',
-                  offset: const Offset(-2, 0),
-                  child: iconWidget,
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: isActive ? primaryColor : inactiveColor,
-                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+      child: Semantics(
+        selected: isActive,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTabTap == null ? null : () => onTabTap!(index),
+          child: Center(
+            child: Padding(
+              padding: _tabPadding,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // 新功能红点的第一级 —— 新功能大多在「我的」这条线下面,
+                  // 用户第一眼能看到的就是这里。
+                  FeatureDot(
+                    anchor: 'tab_mine',
+                    offset: const Offset(-2, 0),
+                    child: iconWidget,
                   ),
+                  const SizedBox(height: 1),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: false,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: isActive ? primaryColor : inactiveColor,
+                      fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Each pair keeps its highlight on its side of the quick-add button.
+class _TabHighlight extends StatefulWidget {
+  const _TabHighlight({
+    required this.selected,
+    required this.second,
+    required this.color,
+    required this.reduceMotion,
+  });
+
+  final bool selected;
+  final bool second;
+  final Color color;
+  final bool reduceMotion;
+
+  @override
+  State<_TabHighlight> createState() => _TabHighlightState();
+}
+
+class _TabHighlightState extends State<_TabHighlight> {
+  late bool _second = widget.second;
+  bool _slideWithinPair = false;
+
+  @override
+  void didUpdateWidget(covariant _TabHighlight oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _slideWithinPair = oldWidget.selected && widget.selected;
+    if (widget.selected) _second = widget.second;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // A freshly selected pair fades in directly at the selected tab.
+    final fade =
+        widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 180);
+    final slide = widget.reduceMotion || !_slideWithinPair
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    return Expanded(
+      flex: 2,
+      child: AnimatedOpacity(
+        opacity: widget.selected ? 1 : 0,
+        duration: fade,
+        curve: Curves.easeOutCubic,
+        child: AnimatedAlign(
+          alignment: _second
+              ? AlignmentDirectional.centerEnd
+              : AlignmentDirectional.centerStart,
+          duration: slide,
+          curve: Curves.easeOutCubic,
+          child: FractionallySizedBox(
+            widthFactor: .5,
+            heightFactor: 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: widget.color.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(22),
                 ),
-              ],
+              ),
             ),
           ),
         ),

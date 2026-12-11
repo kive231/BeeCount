@@ -5,14 +5,13 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../github/github_token_store.dart';
 import '../system/logger_service.dart';
 import 'update_result.dart';
+import 'update_source.dart';
 
 /// 更新检查管理类
 class UpdateChecker {
   UpdateChecker._();
 
   static final Dio _dio = Dio();
-  static const String latestReleaseApiUrl =
-      'https://api.github.com/repos/TNT-Likely/BeeCount/releases/latest';
 
   /// 清理 release notes，移除 commit hash 和链接
   static String _cleanReleaseNotes(String body) {
@@ -135,7 +134,7 @@ class UpdateChecker {
             userAgent: _generateRandomUserAgent(),
           );
           resp = await client.get(
-            latestReleaseApiUrl,
+            latestAppReleaseApiUrl,
             options: Options(
               headers: headers,
               validateStatus: (status) => status != null && status < 500,

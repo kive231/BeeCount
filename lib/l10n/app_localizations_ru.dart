@@ -2703,6 +2703,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appearanceSkinAnimationDesc => 'Если отключить анимацию, скин станет статичным, а приложение будет расходовать меньше заряда';
 
   @override
+  String get appearanceShowSettingDetails => 'Show Setting Details';
+
+  @override
   String get appearanceShowTransactionTime => 'Показывать время транзакций';
 
   @override
@@ -3535,7 +3538,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get updateCannotOpenLink => 'Не удалось открыть ссылку';
 
   @override
-  String get updateManualVisit => 'Откройте ссылку в браузере:\\nhttps://github.com/TNT-Likely/BeeCount/releases';
+  String updateManualVisit(String url) {
+    return 'Откройте ссылку в браузере:\n$url';
+  }
 
   @override
   String get updateNoLocalApkTitle => 'Пакет обновления не найден';
@@ -9719,6 +9724,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get v4InsightsTapBar => 'Нажмите на столбец, чтобы узнать сумму';
 
   @override
+  String get v4InsightsHoldBarForDetails => 'Hold the selected bar for 1.25 sec to see details';
+
+  @override
   String get v4InsightsAverageTitle => 'Как считается среднее';
 
   @override
@@ -9753,6 +9761,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get v4InsightsOtherCategories => 'Другие категории';
+
+  @override
+  String get v4InsightsTagShare => 'Tag Share';
+
+  @override
+  String get v4InsightsTagRanking => 'Tag Ranking';
+
+  @override
+  String get v4InsightsOtherTags => 'Other tags';
+
+  @override
+  String get v4InsightsTagShareHint => 'Each tag includes the full amount of every transaction linked to it.';
+
+  @override
+  String get v4InsightsCollapseTags => 'Show fewer tags';
+
+  @override
+  String v4InsightsAllTags(int count) {
+    return 'All $count tags';
+  }
 
   @override
   String get v4InsightsSortedByAmount => 'По сумме';

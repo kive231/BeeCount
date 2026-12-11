@@ -1,5 +1,20 @@
 import '../db.dart';
 
+typedef TagTotal = ({
+  int id,
+  String? syncId,
+  String name,
+  String type,
+  double total
+});
+
+/// A null ledger amount means at least one transaction lacks its native amount.
+typedef TagLibraryStats = ({
+  Tag tag,
+  int transactionCount,
+  Map<int, double?> amountsByLedger,
+});
+
 /// 标签Repository接口
 /// 定义标签相关的所有数据操作
 abstract class TagRepository {
@@ -102,6 +117,14 @@ abstract class TagRepository {
   Future<({int count, double expense, double income})> getTagStats(int tagId,
       {int? ledgerId, DateTime? start, DateTime? end});
 
+  /// Income and expense totals per tag in the ledger's base currency.
+  /// A transaction contributes its full amount to each of its tags.
+  Stream<List<TagTotal>> watchTagTotals({
+    required int ledgerId,
+    required DateTime start,
+    required DateTime end,
+  });
+
   /// 获取标签下的所有交易
   Future<List<Transaction>> getTransactionsByTag(int tagId);
 
@@ -120,7 +143,7 @@ abstract class TagRepository {
   Stream<List<Tag>> watchAllTags();
 
   /// 监听所有标签（带统计）
-  Stream<List<({Tag tag, int transactionCount})>> watchTagsWithStats();
+  Stream<List<TagLibraryStats>> watchTagsWithStats();
 
   /// 监听标签详情
   Stream<Tag?> watchTag(int tagId);

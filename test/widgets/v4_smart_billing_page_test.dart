@@ -5,6 +5,8 @@ import 'package:beecount/pages/settings/smart_billing_page.dart';
 import 'package:beecount/pages/settings/smart_billing/bindings/smart_billing_entries.dart';
 import 'package:beecount/providers/attachment_settings_providers.dart';
 import 'package:beecount/providers/smart_billing_providers.dart';
+import 'package:beecount/providers/theme_providers.dart'
+    show showSettingDetailsProvider;
 import 'package:beecount/providers/voice_billing_providers.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -84,6 +86,26 @@ void main() {
     await t.pumpWidget(const SizedBox.shrink());
     await t.pumpAndSettle();
   }
+
+  testWidgets('智能记账说明即时响应细节诠释设置', (t) async {
+    await open(t);
+    final x = l(t);
+    for (final showDetails in [false, true, false]) {
+      c.read(showSettingDetailsProvider.notifier).state = showDetails;
+      await t.pumpAndSettle();
+      for (final subtitle in [
+        x.smartBillingPageSubtitle,
+        x.aiSettingsSubtitle,
+        x.smartBillingImageBillingDesc,
+        x.smartBillingAutoTagsDesc,
+        x.voiceTriggerModeAuto,
+      ]) {
+        expect(
+            find.text(subtitle), showDetails ? findsOneWidget : findsNothing);
+      }
+    }
+    await close(t);
+  });
 
   testWidgets('三个原设置真实持久化并在新容器恢复', (t) async {
     await open(t);

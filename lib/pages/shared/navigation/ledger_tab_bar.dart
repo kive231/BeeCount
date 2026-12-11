@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,10 @@ import '../widgets/feature_dot.dart';
 
 /// The ledger’s floating navigation bar, also used for a read-only skin trial.
 class LedgerTabBar extends ConsumerWidget {
+  static const double barHeight = 56;
+  static const double _selectedWeight = 1.75;
+  static double bottomInset(double safeArea) => math.max(12, safeArea);
+
   final int currentIndex;
   final Color primaryColor;
   final bool isDark;
@@ -28,6 +33,7 @@ class LedgerTabBar extends ConsumerWidget {
   final GestureLongPressStartCallback? onCenterLongPressStart;
   final GestureLongPressMoveUpdateCallback? onCenterLongPressMoveUpdate;
   final GestureLongPressEndCallback? onCenterLongPressEnd;
+  final VoidCallback? onCenterLongPressCancel;
 
   const LedgerTabBar({
     super.key,
@@ -44,152 +50,242 @@ class LedgerTabBar extends ConsumerWidget {
     this.onCenterLongPressStart,
     this.onCenterLongPressMoveUpdate,
     this.onCenterLongPressEnd,
+    this.onCenterLongPressCancel,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final runtime = ref.watch(premiumSkinsProvider);
     final colors = Theme.of(context).colorScheme;
-    final fallback = BeeTokens.tabBarBackground(context).withValues(alpha: 1);
+    final cards = BeeCardTheme.of(context);
     final active = previewPaidSkin ||
         (runtime.active && ref.watch(headerSkinsEnabledProvider));
     final avatarPath = ref.watch(avatarPathProvider).asData?.value;
+    final mode = ref.watch(navigationBarModeProvider);
+    final fallback = mode == NavigationBarMode.tiled
+        ? BeeTokens.tabBarBackground(context).withValues(alpha: 1)
+        : (isDark ? cards.surface : cards.soft).withValues(alpha: .95);
     final bgColor = active
         ? Color.lerp(colors.surface, colors.primary, isDark ? .13 : .075)!
-            .withValues(alpha: .96 + BeeCardTheme.of(context).surface.a * .04)
+            .withValues(alpha: .96 + cards.surface.a * .04)
         : fallback;
     final artwork = active ? runtime.navigationArtwork(context) : null;
     final inactiveColor = isDark ? Colors.white70 : Colors.black54;
-
     final reduceMotion = MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context);
-    const barHeight = 56.0;
+    final inset = bottomInset(bottomPadding);
+    final artworkLayers = [
+      if (artwork != null)
+        Positioned.fill(child: IgnorePointer(child: artwork)),
+      if (skin?.tabBarBuilder != null)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: SkinAnimationScope(
+              child: skin!.tabBarBuilder!(primaryColor, isDark),
+            ),
+          ),
+        ),
+    ];
+    final decoration = BoxDecoration(
+      color: bgColor,
+      border: Border.all(color: cards.divider),
+      borderRadius: BorderRadius.circular(barHeight / 2),
+      boxShadow: BeeTokens.tabBarShadow,
+    );
+    final labels = [
+      l10n.tabHome,
+      l10n.tabInsights,
+      l10n.tabAssets,
+      l10n.tabMine
+    ];
+
+    if (mode == NavigationBarMode.tiled) {
+      return _buildTiledBar(
+        bgColor: bgColor,
+        inset: inset,
+        reduceMotion: reduceMotion,
+        inactiveColor: inactiveColor,
+        avatarPath: avatarPath,
+        artworkLayers: artworkLayers,
+        labels: labels,
+      );
+    }
 
     return SizedBox(
-      height: barHeight + bottomPadding + 12, // 12dp 浮动间距
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          bottom: bottomPadding + 12,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: BeeTokens.tabBarShadow,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: RepaintBoundary(
-                child: Stack(
-              children: [
-                if (artwork != null)
-                  Positioned.fill(child: IgnorePointer(child: artwork)),
-                // 皮肤的悬浮 tab 装饰层(垫在图标之下,不影响点按)
-                if (skin?.tabBarBuilder != null)
-                  Positioned.fill(
-                      child: IgnorePointer(
-                          child: SkinAnimationScope(
-                              child:
-                                  skin!.tabBarBuilder!(primaryColor, isDark)))),
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Row(children: [
-                      _TabHighlight(
-                        selected: currentIndex < 2,
-                        second: currentIndex == 1,
-                        color: primaryColor,
-                        reduceMotion: reduceMotion,
-                      ),
-                      const Spacer(),
-                      _TabHighlight(
-                        selected: currentIndex >= 2,
-                        second: currentIndex == 3,
-                        color: primaryColor,
-                        reduceMotion: reduceMotion,
+      height: barHeight + inset,
+      child: LayoutBuilder(builder: (context, constraints) {
+        // Retain 44dp tab hit regions on narrow phones by reducing margins first.
+        const innerPadding = 4.0;
+        const minimumTabsWidth = (3 + _selectedWeight) * 44 + innerPadding * 2;
+        final margin =
+            ((constraints.maxWidth - barHeight - 10 - minimumTabsWidth) / 2)
+                .clamp(8.0, 22.0);
+        final gap =
+            (constraints.maxWidth - 2 * margin - barHeight - minimumTabsWidth)
+                .clamp(6.0, 10.0);
+        return Padding(
+          padding: EdgeInsets.fromLTRB(margin, 0, margin, inset),
+          child: Row(children: [
+            Expanded(
+              child: DecoratedBox(
+                key: const ValueKey('ledger-navigation-capsule'),
+                decoration: decoration,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(barHeight / 2),
+                  child: RepaintBoundary(
+                    child: Stack(fit: StackFit.expand, children: [
+                      ...artworkLayers,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: innerPadding),
+                        child: LayoutBuilder(
+                          builder: (context, bounds) {
+                            final unitWidth =
+                                bounds.maxWidth / (3 + _selectedWeight);
+                            return Row(children: [
+                              for (var i = 0; i < labels.length; i++)
+                                _buildTabItem(
+                                  index: i,
+                                  label: labels[i],
+                                  icon: _tabIcon(i, avatarPath, inactiveColor),
+                                  unitWidth: unitWidth,
+                                  inactiveColor: inactiveColor,
+                                  reduceMotion: reduceMotion,
+                                ),
+                            ]);
+                          },
+                        ),
                       ),
                     ]),
                   ),
                 ),
-                Row(
-                  children: [
-                    _buildTabItem(0, Icons.receipt_long_outlined,
-                        Icons.receipt_long, l10n.tabHome, inactiveColor),
-                    _buildTabItem(
-                        1,
-                        Icons.pie_chart_outline_rounded,
-                        Icons.pie_chart_rounded,
-                        l10n.tabInsights,
-                        inactiveColor),
-                    // 中间记账按钮（作为 Tab 样式）
-                    _buildCenterTabItem(inactiveColor),
-                    _buildTabItem(
-                        2,
-                        Icons.account_balance_wallet_outlined,
-                        Icons.account_balance_wallet,
-                        l10n.tabAssets,
-                        inactiveColor),
-                    _buildAvatarTabItem(
-                        3, l10n.tabMine, inactiveColor, avatarPath),
-                  ],
-                ),
-              ],
-            )),
-          ),
-        ),
-      ),
+              ),
+            ),
+            SizedBox(width: gap),
+            _buildRecordButton(decoration, inactiveColor),
+          ]),
+        );
+      }),
     );
   }
 
-  EdgeInsets get _tabPadding => EdgeInsets.symmetric(
-      horizontal: l10n.localeName == 'ru' ? 4 : 18, vertical: 6);
+  Widget _tabIcon(int index, String? avatarPath, Color inactiveColor) {
+    if (index == 3) return _avatarIcon(avatarPath, inactiveColor);
+    const icons = [
+      (Icons.receipt_long_outlined, Icons.receipt_long),
+      (Icons.pie_chart_outline_rounded, Icons.pie_chart_rounded),
+      (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet),
+    ];
+    final selected = index == currentIndex;
+    return Icon(selected ? icons[index].$2 : icons[index].$1,
+        color: selected ? primaryColor : inactiveColor, size: 22);
+  }
 
-  Widget _buildTabItem(int index, IconData icon, IconData activeIcon,
-      String label, Color inactiveColor,
-      {String? dotAnchor}) {
-    final isActive = index == currentIndex;
-    final iconColor = isActive ? primaryColor : inactiveColor;
+  Widget _buildTiledBar({
+    required Color bgColor,
+    required double inset,
+    required bool reduceMotion,
+    required Color inactiveColor,
+    required String? avatarPath,
+    required List<Widget> artworkLayers,
+    required List<String> labels,
+  }) {
+    Widget itemContents(Widget icon, String label, {bool selected = false}) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            icon,
+            const SizedBox(height: 1),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              softWrap: false,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                fontSize: 10,
+                color: selected ? primaryColor : inactiveColor,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
-    return Expanded(
-      child: Semantics(
-        selected: isActive,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTabTap == null ? null : () => onTabTap!(index),
-          child: Center(
-            child: Padding(
-              padding: _tabPadding,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // 新功能红点挂在图标上(不是整个 tab),这样位置跟着图标走、
-                  // 不会因为 label 长短漂移
-                  dotAnchor == null
-                      ? Icon(isActive ? activeIcon : icon,
-                          color: iconColor, size: 22)
-                      : FeatureDot(
-                          anchor: dotAnchor,
-                          offset: const Offset(-2, 0),
-                          child: Icon(isActive ? activeIcon : icon,
-                              color: iconColor, size: 22),
-                        ),
-                  const SizedBox(height: 1),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    softWrap: false,
-                    textScaler: TextScaler.noScaling,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: isActive ? primaryColor : inactiveColor,
-                      fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+    Widget tab(int index) => Expanded(
+          child: Semantics(
+            button: true,
+            selected: index == currentIndex,
+            child: GestureDetector(
+              key: ValueKey('ledger-tab-$index'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onTabTap == null ? null : () => onTabTap!(index),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                    horizontal: l10n.localeName == 'ru' ? 4 : 18, vertical: 6),
+                child: itemContents(
+                  _tabIcon(index, avatarPath, inactiveColor),
+                  labels[index],
+                  selected: index == currentIndex,
+                ),
+              ),
+            ),
+          ),
+        );
+
+    const radius = BorderRadius.all(Radius.circular(barHeight / 2));
+    return SizedBox(
+      height: barHeight + inset,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, inset),
+        child: DecoratedBox(
+          key: const ValueKey('ledger-navigation-tiled'),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: radius,
+            boxShadow: BeeTokens.tabBarShadow,
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: RepaintBoundary(
+              child: Stack(fit: StackFit.expand, children: [
+                ...artworkLayers,
+                IgnorePointer(
+                  child: Row(children: [
+                    _TabHighlight(
+                      selected: currentIndex < 2,
+                      second: currentIndex == 1,
+                      color: primaryColor,
+                      reduceMotion: reduceMotion,
+                    ),
+                    const Spacer(),
+                    _TabHighlight(
+                      selected: currentIndex >= 2,
+                      second: currentIndex == 3,
+                      color: primaryColor,
+                      reduceMotion: reduceMotion,
+                    ),
+                  ]),
+                ),
+                Row(children: [
+                  tab(0),
+                  tab(1),
+                  Expanded(
+                    child: _recordGesture(
+                      itemContents(
+                        Icon(Icons.add_circle_outline,
+                            size: 22, color: inactiveColor),
+                        l10n.tabRecord,
+                      ),
+                      showLabel: true,
                     ),
                   ),
-                ],
-              ),
+                  tab(2),
+                  tab(3),
+                ]),
+              ]),
             ),
           ),
         ),
@@ -197,8 +293,117 @@ class LedgerTabBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildCenterTabItem(Color inactiveColor) {
-    return Expanded(
+  Widget _buildTabItem({
+    required int index,
+    required String label,
+    required Widget icon,
+    required double unitWidth,
+    required Color inactiveColor,
+    required bool reduceMotion,
+  }) {
+    final selected = index == currentIndex;
+    final target = selected ? 1.0 : 0.0;
+    Widget item(double expansion) {
+      return SizedBox(
+        width: unitWidth * (1 + (_selectedWeight - 1) * expansion),
+        height: barHeight,
+        child: Semantics(
+          label: label,
+          button: true,
+          selected: selected,
+          child: GestureDetector(
+            key: ValueKey('ledger-tab-$index'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onTabTap == null ? null : () => onTabTap!(index),
+            child: ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+                child: AnimatedContainer(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 240),
+                  curve: Curves.easeInOutCubic,
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: selected ? .12 : 0),
+                    borderRadius: BorderRadius.circular(barHeight / 2 - 5),
+                  ),
+                  child: Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        icon,
+                        Flexible(
+                          child: ClipRect(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              widthFactor: expansion,
+                              heightFactor: 1,
+                              child: AnimatedOpacity(
+                                opacity: selected ? 1 : 0,
+                                duration: reduceMotion
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 160),
+                                curve: Curves.easeInOutCubic,
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                      start: 7),
+                                  child: Text(
+                                    label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    softWrap: false,
+                                    textScaler: TextScaler.noScaling,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: selected
+                                          ? primaryColor
+                                          : inactiveColor,
+                                      fontWeight: selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (reduceMotion) return item(target);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: target, end: target),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeInOutCubic,
+      builder: (context, expansion, _) => item(expansion),
+    );
+  }
+
+  Widget _buildRecordButton(BoxDecoration decoration, Color color) {
+    return _recordGesture(SizedBox.square(
+      dimension: barHeight,
+      child: DecoratedBox(
+        decoration: decoration,
+        child: Center(
+            child: Icon(Icons.add_circle_outline, color: color, size: 22)),
+      ),
+    ));
+  }
+
+  Widget _recordGesture(Widget child, {bool showLabel = false}) {
+    return Semantics(
+      key: const ValueKey('ledger-record'),
+      label: l10n.tabRecord,
+      button: true,
       child: GestureDetector(
         key: centerButtonKey,
         behavior: HitTestBehavior.opaque,
@@ -206,95 +411,37 @@ class LedgerTabBar extends ConsumerWidget {
         onLongPressStart: onCenterLongPressStart,
         onLongPressMoveUpdate: onCenterLongPressMoveUpdate,
         onLongPressEnd: onCenterLongPressEnd,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.add_circle_outline, color: inactiveColor, size: 22),
-              const SizedBox(height: 1),
-              Text(
-                l10n.tabRecord,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                softWrap: false,
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: inactiveColor,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
+        onLongPressCancel: onCenterLongPressCancel,
+        child: showLabel ? ExcludeSemantics(child: child) : child,
       ),
     );
   }
 
-  Widget _buildAvatarTabItem(
-      int index, String label, Color inactiveColor, String? avatarPath) {
-    final isActive = index == currentIndex;
-    Widget iconWidget;
-    if (avatarPath != null) {
-      iconWidget = Container(
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: isActive ? Border.all(color: primaryColor, width: 1.5) : null,
-          image: DecorationImage(
-            image: FileImage(File(avatarPath)),
-            fit: BoxFit.cover,
-          ),
-        ),
-      );
-    } else {
-      iconWidget = Icon(
-          isActive ? Icons.person_rounded : Icons.person_outline_rounded,
-          color: isActive ? primaryColor : inactiveColor,
-          size: 24);
-    }
-
-    return Expanded(
-      child: Semantics(
-        selected: isActive,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTabTap == null ? null : () => onTabTap!(index),
-          child: Center(
-            child: Padding(
-              padding: _tabPadding,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // 新功能红点的第一级 —— 新功能大多在「我的」这条线下面,
-                  // 用户第一眼能看到的就是这里。
-                  FeatureDot(
-                    anchor: 'tab_mine',
-                    offset: const Offset(-2, 0),
-                    child: iconWidget,
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    softWrap: false,
-                    textScaler: TextScaler.noScaling,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: isActive ? primaryColor : inactiveColor,
-                      fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                    ),
-                  ),
-                ],
+  Widget _avatarIcon(String? avatarPath, Color inactiveColor) {
+    final selected = currentIndex == 3;
+    final icon = avatarPath != null
+        ? Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border:
+                  selected ? Border.all(color: primaryColor, width: 1.5) : null,
+              image: DecorationImage(
+                image: FileImage(File(avatarPath)),
+                fit: BoxFit.cover,
               ),
             ),
-          ),
-        ),
-      ),
+          )
+        : Icon(
+            selected ? Icons.person_rounded : Icons.person_outline_rounded,
+            color: selected ? primaryColor : inactiveColor,
+            size: 24,
+          );
+    return FeatureDot(
+      anchor: 'tab_mine',
+      offset: const Offset(-2, 0),
+      child: icon,
     );
   }
 }

@@ -55,6 +55,7 @@ class _AppearanceSettingsPageState
         mode = ref.watch(themeModeProvider),
         skinId = ref.watch(headerSkinProvider);
     final showDetails = ref.watch(showSettingDetailsProvider);
+    final navigationMode = ref.watch(navigationBarModeProvider);
     final paid = ref.watch(premiumSkinsProvider);
     final paidSkin = paid.selectedSkin;
     final currentSkin = activeSkinId(skinId, paid);
@@ -174,6 +175,44 @@ class _AppearanceSettingsPageState
             ]),
             const SizedBox(height: 16),
             group([
+              LayoutBuilder(builder: (context, bounds) {
+                final selector = BeeSegmented<NavigationBarMode>(
+                  value: navigationMode,
+                  dense: true,
+                  pill: true,
+                  items: [
+                    BeeSegment(
+                        NavigationBarMode.tiled, l.appearanceNavigationBarTiled,
+                        icon: Icons.view_week_outlined),
+                    BeeSegment(NavigationBarMode.capsule,
+                        l.appearanceNavigationBarCapsule,
+                        icon: Icons.view_agenda_outlined),
+                  ],
+                  onChanged: (value) => ref
+                      .read(navigationBarModeProvider.notifier)
+                      .state = value,
+                );
+                final selectorWidth =
+                    (l.localeName.startsWith('zh') ? 140 : 180) *
+                        MediaQuery.textScalerOf(context).scale(13) /
+                        13;
+                final fitsInline = selectorWidth <= bounds.maxWidth * .58;
+                final row = BeeMenuRow(
+                  title: l.appearanceNavigationBarMode,
+                  leading: const BeeLineIcon('PanelsTopLeft'),
+                  trailing: fitsInline
+                      ? SizedBox(width: selectorWidth, child: selector)
+                      : null,
+                );
+                if (fitsInline) return row;
+                return Column(children: [
+                  row,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                    child: selector,
+                  ),
+                ]);
+              }),
               _AppearancePreferenceToggle(
                   title: l.appearanceShowSettingDetails,
                   leading: const BeeLineIcon('Info'),

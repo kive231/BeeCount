@@ -87,6 +87,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
   late Animation<double> _expandAnimation;
   int? _hoveredIndex;
   OverlayEntry? _overlayEntry;
+  ({Offset origin, BeeQuickAddFanPlacement placement})? _quickAddAnchor;
   final GlobalKey _centerButtonKey = GlobalKey();
   Timer? _pollRefreshTimer;
 
@@ -323,10 +324,15 @@ class _BeeAppState extends ConsumerState<BeeApp>
                 .getUnpushedChangesForLedger(ledger.id);
             final mySyncId = ledger.syncId;
             final hasSyncId = mySyncId != null && mySyncId.isNotEmpty;
-            final inRemote = remoteLedgers == null ? null : hasSyncId && remoteSyncIds.contains(mySyncId);
-            final action = await engine.initialUploadAction(ledger, remoteExists: inRemote);
-            if (unpushed.isEmpty && inRemote == true &&
-                action == InitialUploadAction.incremental && !pendingRecurring.contains(ledger.id)) {
+            final inRemote = remoteLedgers == null
+                ? null
+                : hasSyncId && remoteSyncIds.contains(mySyncId);
+            final action = await engine.initialUploadAction(ledger,
+                remoteExists: inRemote);
+            if (unpushed.isEmpty &&
+                inRemote == true &&
+                action == InitialUploadAction.incremental &&
+                !pendingRecurring.contains(ledger.id)) {
               logger.info('AppStart', 'Phase2 skip $tag (无待推送 + 已绑定)');
               return _LedgerSyncResult.skip();
             }
@@ -338,7 +344,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
                 logger.warning('AppStart', '$tag uploadAttachments 失败', st);
                 logger.warning('AppStart', 'error: $e');
               }
-              await engine.fullPush(ledgerId: ledger.id, resumePreparation: action == InitialUploadAction.resume);
+              await engine.fullPush(
+                  ledgerId: ledger.id,
+                  resumePreparation: action == InitialUploadAction.resume);
               // 推剩余 delete change
               final extra = await engine.push(ledger.id.toString());
               try {
@@ -604,11 +612,12 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   void _removeOverlay() {
     _overlayEntry?.remove();
+    _overlayEntry?.dispose();
     _overlayEntry = null;
+    _quickAddAnchor = null;
   }
 
   void _onLongPressStart(LongPressStartDetails details) {
-    _expandController.forward();
     _showOverlay();
   }
 
@@ -617,33 +626,30 @@ class _BeeAppState extends ConsumerState<BeeApp>
   }
 
   void _onLongPressEnd(LongPressEndDetails details) {
-    final centerActions = [
-      SpeedDialAction(
-        icon: Icons.camera_alt_rounded,
-        label: AppLocalizations.of(context).fabActionCamera,
-        onTap: () => ImageBillingHelper.openCameraForBilling(context, ref),
-      ),
-      SpeedDialAction(
-        icon: Icons.photo_library_rounded,
-        label: AppLocalizations.of(context).fabActionGallery,
-        onTap: () => ImageBillingHelper.pickImageForBilling(context, ref),
-      ),
-      SpeedDialAction(
-        icon: Icons.mic_rounded,
-        label: AppLocalizations.of(context).fabActionVoice,
-        onTap: () => VoiceBillingHelper.startVoiceBilling(context, ref),
-      ),
-    ];
-
-    if (_hoveredIndex != null && _hoveredIndex! < centerActions.length) {
-      final action = centerActions[_hoveredIndex!];
-      if (action.enabled && action.onTap != null) {
-        action.onTap!();
-      }
-    }
-
+    final target = _quickAddIndexAt(details.globalPosition);
     _dismissOverlay();
+    if (target == null) return;
+    final action = _quickAddActions()[target];
+    if (action.enabled) action.onTap?.call();
   }
+
+  List<SpeedDialAction> _quickAddActions() => [
+        SpeedDialAction(
+          icon: Icons.camera_alt_rounded,
+          label: AppLocalizations.of(context).fabActionCamera,
+          onTap: () => ImageBillingHelper.openCameraForBilling(context, ref),
+        ),
+        SpeedDialAction(
+          icon: Icons.photo_library_rounded,
+          label: AppLocalizations.of(context).fabActionGallery,
+          onTap: () => ImageBillingHelper.pickImageForBilling(context, ref),
+        ),
+        SpeedDialAction(
+          icon: Icons.mic_rounded,
+          label: AppLocalizations.of(context).fabActionVoice,
+          onTap: () => VoiceBillingHelper.startVoiceBilling(context, ref),
+        ),
+      ];
 
   void _dismissOverlay() {
     _hoveredIndex = null;
@@ -652,34 +658,30 @@ class _BeeAppState extends ConsumerState<BeeApp>
   }
 
   void _showOverlay() {
+    if (_overlayEntry != null) return;
     final RenderBox? renderBox =
         _centerButtonKey.currentContext?.findRenderObject() as RenderBox?;
-    if (renderBox == null) return;
+    if (renderBox == null || !renderBox.hasSize) return;
 
-    final position = renderBox.localToGlobal(Offset.zero);
-    final size = renderBox.size;
+    final buttonCenter =
+        renderBox.localToGlobal(renderBox.size.center(Offset.zero));
+    final isTiled =
+        ref.read(navigationBarModeProvider) == NavigationBarMode.tiled;
+    final placement = isTiled
+        ? BeeQuickAddFanPlacement.centered
+        : BeeQuickAddFanPlacement.bottomRight;
+    final origin = isTiled
+        ? BeeQuickAddFan.safeOrigin(buttonCenter, MediaQuery.sizeOf(context))
+        : buttonCenter;
+    _quickAddAnchor = (origin: origin, placement: placement);
+    final actions = _quickAddActions();
 
     _overlayEntry = OverlayEntry(
       builder: (context) => _SpeedDialOverlay(
-        buttonPosition: position,
-        buttonSize: size,
-        actions: [
-          SpeedDialAction(
-            icon: Icons.camera_alt_rounded,
-            label: AppLocalizations.of(context).fabActionCamera,
-            onTap: () => ImageBillingHelper.openCameraForBilling(context, ref),
-          ),
-          SpeedDialAction(
-            icon: Icons.photo_library_rounded,
-            label: AppLocalizations.of(context).fabActionGallery,
-            onTap: () => ImageBillingHelper.pickImageForBilling(context, ref),
-          ),
-          SpeedDialAction(
-            icon: Icons.mic_rounded,
-            label: AppLocalizations.of(context).fabActionVoice,
-            onTap: () => VoiceBillingHelper.startVoiceBilling(context, ref),
-          ),
-        ],
+        origin: origin,
+        closeSize: isTiled ? 50 : renderBox.size.width,
+        placement: placement,
+        actions: actions,
         animation: _expandAnimation,
         hoveredIndex: _hoveredIndex,
         onDismiss: _dismissOverlay,
@@ -687,35 +689,26 @@ class _BeeAppState extends ConsumerState<BeeApp>
     );
 
     Overlay.of(context).insert(_overlayEntry!);
+    _expandController.forward(from: 0);
+  }
+
+  int? _quickAddIndexAt(Offset globalPosition) {
+    final anchor = _quickAddAnchor;
+    if (anchor == null) return null;
+    for (var i = 0; i < 3; i++) {
+      final center = BeeQuickAddFan.centerFor(anchor.origin, i,
+          placement: anchor.placement);
+      if ((globalPosition - center).distance <= BeeQuickAddFan.actionRadius) {
+        return i;
+      }
+    }
+    return null;
   }
 
   void _updateHoveredIndex(Offset globalPosition) {
-    final RenderBox? renderBox =
-        _centerButtonKey.currentContext?.findRenderObject() as RenderBox?;
-    if (renderBox == null) return;
-
-    final buttonPosition = renderBox.localToGlobal(Offset.zero);
-    final buttonSize = renderBox.size;
-    final buttonCenter = Offset(
-      buttonPosition.dx + buttonSize.width / 2,
-      buttonPosition.dy + buttonSize.height / 2,
-    );
-
-    final origin =
-        BeeQuickAddFan.safeOrigin(buttonCenter, MediaQuery.sizeOf(context));
-    int? newHoveredIndex;
-    for (var i = 0; i < 3; i++) {
-      if ((globalPosition - BeeQuickAddFan.centerFor(origin, i)).distance <=
-          27) {
-        newHoveredIndex = i;
-        break;
-      }
-    }
-
+    final newHoveredIndex = _quickAddIndexAt(globalPosition);
     if (newHoveredIndex != _hoveredIndex) {
-      setState(() {
-        _hoveredIndex = newHoveredIndex;
-      });
+      _hoveredIndex = newHoveredIndex;
       _overlayEntry?.markNeedsBuild();
     }
   }
@@ -813,8 +806,14 @@ class _BeeAppState extends ConsumerState<BeeApp>
         }
       },
       child: Scaffold(
-        extendBody: true, // 让页面内容延伸到底部栏后面
-        body: LedgerTabPages(index: idx, pages: _pages),
+        extendBody: true,
+        body: LedgerTabPages(
+          index: idx,
+          pages: _pages,
+          navigationOverlap: MediaQuery.viewInsetsOf(context).bottom > 0
+              ? 0
+              : LedgerTabBar.barHeight / 2,
+        ),
         bottomNavigationBar: LedgerTabBar(
           currentIndex: idx,
           primaryColor: primaryColor,
@@ -854,6 +853,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
           onCenterLongPressStart: _onLongPressStart,
           onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
           onCenterLongPressEnd: _onLongPressEnd,
+          onCenterLongPressCancel: _dismissOverlay,
         ),
         // Scaffold 随导航栏实际高度摆放按钮，避免遮挡「我的」。
         floatingActionButton: kDebugMode &&
@@ -888,14 +888,16 @@ class _BeeAppState extends ConsumerState<BeeApp>
 /// Adapts original platform actions/animation to the shared controlled fan.
 class _SpeedDialOverlay extends StatelessWidget {
   const _SpeedDialOverlay(
-      {required this.buttonPosition,
-      required this.buttonSize,
+      {required this.origin,
+      required this.closeSize,
+      required this.placement,
       required this.actions,
       required this.animation,
       required this.hoveredIndex,
       this.onDismiss});
-  final Offset buttonPosition;
-  final Size buttonSize;
+  final Offset origin;
+  final double closeSize;
+  final BeeQuickAddFanPlacement placement;
   final List<SpeedDialAction> actions;
   final Animation<double> animation;
   final int? hoveredIndex;
@@ -903,13 +905,12 @@ class _SpeedDialOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final origin = BeeQuickAddFan.safeOrigin(
-        buttonPosition + Offset(buttonSize.width / 2, buttonSize.height / 2),
-        MediaQuery.sizeOf(context));
     return AnimatedBuilder(
         animation: animation,
         builder: (context, _) => BeeQuickAddFan(
             origin: origin,
+            closeSize: closeSize,
+            placement: placement,
             progress: animation.value,
             hoveredIndex: hoveredIndex,
             title: l.widgetQuickEntryTitle,

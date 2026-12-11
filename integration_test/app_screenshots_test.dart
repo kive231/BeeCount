@@ -1371,10 +1371,12 @@ void main() {
                     widget.onLongPressStart != null &&
                     widget.onLongPressMoveUpdate != null);
                 final center = tester.getCenter(centerButton.last);
-                final origin = BeeQuickAddFan.safeOrigin(center, viewport!);
                 final gesture = await tester.startGesture(center);
                 await pace(750);
-                await gesture.moveTo(BeeQuickAddFan.centerFor(origin, 1));
+                final fan = tester.widget<BeeQuickAddFan>(
+                  find.byType(BeeQuickAddFan),
+                );
+                await gesture.moveTo(fan.actionCenter(1));
                 await pace(650);
                 await gesture.up();
                 await pace(400);

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Keeps each tab mounted so filters and scroll positions survive a switch.
@@ -6,10 +8,12 @@ class LedgerTabPages extends StatefulWidget {
     super.key,
     required this.index,
     required this.pages,
+    required this.navigationOverlap,
   });
 
   final int index;
   final List<Widget> pages;
+  final double navigationOverlap;
 
   @override
   State<LedgerTabPages> createState() => _LedgerTabPagesState();
@@ -51,31 +55,42 @@ class _LedgerTabPagesState extends State<LedgerTabPages>
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: AnimatedBuilder(
-        animation: _motion,
-        child: RepaintBoundary(
-          child: IndexedStack(
-            index: widget.index,
-            children: [
-              for (var i = 0; i < widget.pages.length; i++)
-                TickerMode(
-                  enabled: i == widget.index,
-                  child: ExcludeFocus(
-                    excluding: i != widget.index,
-                    child: widget.pages[i],
-                  ),
-                ),
-            ],
+    final media = MediaQuery.of(context);
+    final overlap = math.min(media.padding.bottom, widget.navigationOverlap);
+    // Scaffold.extendBody reports the full dock obstruction. Shorten the
+    // viewport to the dock's center and reserve only the remaining overlap.
+    return Padding(
+      padding: EdgeInsets.only(bottom: media.padding.bottom - overlap),
+      child: MediaQuery(
+        data: media.copyWith(padding: media.padding.copyWith(bottom: overlap)),
+        child: ClipRect(
+          child: AnimatedBuilder(
+            animation: _motion,
+            child: RepaintBoundary(
+              child: IndexedStack(
+                index: widget.index,
+                children: [
+                  for (var i = 0; i < widget.pages.length; i++)
+                    TickerMode(
+                      enabled: i == widget.index,
+                      child: ExcludeFocus(
+                        excluding: i != widget.index,
+                        child: widget.pages[i],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            builder: (context, child) {
+              final remaining =
+                  1 - Curves.easeOutCubic.transform(_motion.value);
+              return Transform.translate(
+                offset: Offset(_startOffset * remaining, 0),
+                child: Opacity(opacity: 1 - .40 * remaining, child: child),
+              );
+            },
           ),
         ),
-        builder: (context, child) {
-          final remaining = 1 - Curves.easeOutCubic.transform(_motion.value);
-          return Transform.translate(
-            offset: Offset(_startOffset * remaining, 0),
-            child: Opacity(opacity: 1 - .40 * remaining, child: child),
-          );
-        },
       ),
     );
   }

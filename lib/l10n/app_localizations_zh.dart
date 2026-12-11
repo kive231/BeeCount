@@ -2594,6 +2594,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceShowSettingDetails => '细节诠释功能';
 
   @override
+  String get appearanceNavigationBarMode => '导航栏显示方式';
+
+  @override
+  String get appearanceNavigationBarTiled => '平铺';
+
+  @override
+  String get appearanceNavigationBarCapsule => '胶囊';
+
+  @override
   String get appearanceShowTransactionTime => '显示交易时间';
 
   @override
@@ -13602,6 +13611,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get appearanceShowSettingDetails => '細節詮釋功能';
+
+  @override
+  String get appearanceNavigationBarMode => '導覽列顯示方式';
+
+  @override
+  String get appearanceNavigationBarTiled => '平鋪';
+
+  @override
+  String get appearanceNavigationBarCapsule => '膠囊';
 
   @override
   String get appearanceShowTransactionTime => '顯示交易時間';

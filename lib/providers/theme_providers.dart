@@ -345,6 +345,22 @@ final showTransactionTimeInitProvider = FutureProvider<void>((ref) async {
 
 final showSettingDetailsProvider = StateProvider<bool>((ref) => false);
 
+enum NavigationBarMode { tiled, capsule }
+
+final navigationBarModeProvider =
+    StateProvider<NavigationBarMode>((ref) => NavigationBarMode.capsule);
+
+final navigationBarModeInitProvider = FutureProvider<void>((ref) async {
+  final prefs = await SharedPreferences.getInstance();
+  ref.read(navigationBarModeProvider.notifier).state =
+      prefs.getString('navigationBarMode') == NavigationBarMode.tiled.name
+          ? NavigationBarMode.tiled
+          : NavigationBarMode.capsule;
+  ref.listen<NavigationBarMode>(navigationBarModeProvider, (_, next) async {
+    await prefs.setString('navigationBarMode', next.name);
+  });
+});
+
 final showSettingDetailsInitProvider = FutureProvider<void>((ref) async {
   final prefs = await SharedPreferences.getInstance();
   ref.read(showSettingDetailsProvider.notifier).state =

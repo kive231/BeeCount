@@ -179,44 +179,55 @@ void main() {
 
   List<Rect> checkTabGeometry(WidgetTester t, Finder dock) {
     final bar = t.widget<LedgerTabBar>(dock);
-    final capsule = find.descendant(of: dock, matching: find.byType(ClipRRect));
+    final capsule = find.descendant(
+        of: dock,
+        matching: find.byKey(const ValueKey('ledger-navigation-capsule')));
+    final record = find.descendant(
+        of: dock, matching: find.byKey(const ValueKey('ledger-record')));
     final clip = t.renderObject<RenderBox>(capsule);
     final root = t.renderObject<RenderBox>(dock);
     final inset = root.globalToLocal(clip.localToGlobal(Offset.zero));
-    expect(inset.dx, closeTo(16, .001));
+    final recordBox = t.renderObject<RenderBox>(record);
+    final recordInset =
+        root.globalToLocal(recordBox.localToGlobal(Offset.zero));
+    expect(inset.dx, inInclusiveRange(7.999, 22.001));
     expect(inset.dy, closeTo(0, .001));
-    expect(clip.size.width, closeTo(root.size.width - 32, .001));
-    expect(clip.size.height, 56);
+    expect(root.size.width - recordInset.dx - recordBox.size.width,
+        closeTo(inset.dx, .001));
+    expect(clip.size.height, LedgerTabBar.barHeight);
+    expect(recordBox.size, const Size(56, 56));
+    expect(recordInset.dx - inset.dx - clip.size.width,
+        inInclusiveRange(5.999, 10.001));
     expect(root.size.height - inset.dy - clip.size.height,
-        closeTo(12 + bar.bottomPadding, .001));
-    expect(
-        t.widget<ClipRRect>(capsule).borderRadius, BorderRadius.circular(28));
-    final targets =
-        find.descendant(of: dock, matching: find.byType(GestureDetector));
-    expect(targets, findsNWidgets(5));
+        closeTo(LedgerTabBar.bottomInset(bar.bottomPadding), .001));
+    final radius = t.widget<ClipRRect>(
+        find.descendant(of: capsule, matching: find.byType(ClipRRect)));
+    expect(radius.borderRadius, BorderRadius.circular(28));
     final regions = <Rect>[];
     final labels = [
       bar.l10n.tabHome,
       bar.l10n.tabInsights,
-      bar.l10n.tabRecord,
       bar.l10n.tabAssets,
       bar.l10n.tabMine
     ];
-    for (var i = 0; i < 5; i++) {
-      final target = t.renderObject<RenderBox>(targets.at(i));
+    final unitWidth = (clip.size.width - 8) / 4.75;
+    for (var i = 0; i < 4; i++) {
+      final target = find.descendant(
+          of: dock, matching: find.byKey(ValueKey('ledger-tab-$i')));
+      final box = t.renderObject<RenderBox>(target);
       final rect =
-          clip.globalToLocal(target.localToGlobal(Offset.zero)) & target.size;
+          root.globalToLocal(box.localToGlobal(Offset.zero)) & box.size;
       regions.add(rect);
-      expect(rect.center.dx, closeTo(clip.size.width * (i + .5) / 5, .001));
       expect(rect.center.dy, closeTo(28, .001));
       expect(rect.height, 56);
-      expect(rect.width, closeTo(clip.size.width / 5, .001));
+      expect(rect.width, closeTo(unitWidth * (i == 0 ? 1.75 : 1), .001));
       final label = t.widget<Text>(
-          find.descendant(of: targets.at(i), matching: find.text(labels[i])));
-      expect(label.style?.fontSize, 10);
+          find.descendant(of: target, matching: find.text(labels[i])));
+      expect(label.style?.fontSize, 12);
       expect(
           label.style?.fontWeight, i == 0 ? FontWeight.w600 : FontWeight.w400);
     }
+    regions.add(recordInset & recordBox.size);
     return regions;
   }
 
@@ -472,7 +483,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('应用冬日皮肤前后保留原版胶囊尺寸、标签与五个点击区域', (t) async {
+  testWidgets('应用冬日皮肤前后保留双胶囊尺寸与五个点击区域', (t) async {
     final runtime = _TestPremiumSkins();
     container.dispose();
     container = await makeContainer(premium: runtime);
@@ -508,11 +519,11 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await t.tap(targets.at(i));
     }
-    expect(taps, [0, 1, -1, 2, 3]);
+    expect(taps, [0, 1, 2, 3, -1]);
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('窄屏长预览等比缩放真实底栏，五个标签均保留', (t) async {
+  testWidgets('窄屏长预览等比缩放真实底栏，五个入口均保留', (t) async {
     final runtime = _TestPremiumSkins();
     container.dispose();
     container = await makeContainer(premium: runtime);
@@ -524,8 +535,11 @@ void main() {
     final capsule = find.descendant(of: dock, matching: find.byType(ClipRRect));
     final projectedWidth = t.getTopRight(capsule).dx - t.getTopLeft(capsule).dx;
     expect(projectedWidth, lessThan(t.getSize(capsule).width));
-    final stats = t.widget<LedgerTabBar>(dock).l10n.tabInsights;
-    expect(find.descendant(of: dock, matching: find.text(stats)).hitTestable(),
+    expect(
+        find
+            .descendant(
+                of: dock, matching: find.byKey(const ValueKey('ledger-tab-1')))
+            .hitTestable(),
         findsOneWidget);
     await tapVisible(t, find.byKey(const ValueKey('skin-preview-close')));
     expect(find.byType(SkinEditor), findsOneWidget);

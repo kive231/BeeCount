@@ -212,6 +212,7 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
       ref.watch(featureHighlightInitProvider.future),
       ref.watch(showTransactionTimeInitProvider.future),
       ref.watch(showSettingDetailsInitProvider.future),
+      ref.watch(navigationBarModeInitProvider.future),
       ref.watch(noteDisplayModeInitProvider.future),
       ref.watch(noteHistoryPreferencesInitProvider.future),
       ref.watch(smartBillingAutoTagsInitProvider.future),

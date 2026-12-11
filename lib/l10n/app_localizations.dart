@@ -4894,6 +4894,24 @@ abstract class AppLocalizations {
   /// **'Show Setting Details'**
   String get appearanceShowSettingDetails;
 
+  /// No description provided for @appearanceNavigationBarMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation Bar Style'**
+  String get appearanceNavigationBarMode;
+
+  /// No description provided for @appearanceNavigationBarTiled.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiled'**
+  String get appearanceNavigationBarTiled;
+
+  /// No description provided for @appearanceNavigationBarCapsule.
+  ///
+  /// In en, this message translates to:
+  /// **'Capsule'**
+  String get appearanceNavigationBarCapsule;
+
   /// No description provided for @appearanceShowTransactionTime.
   ///
   /// In en, this message translates to:

@@ -46,6 +46,7 @@ void main() {
       compactAmountInitProvider,
       showTransactionTimeInitProvider,
       showSettingDetailsInitProvider,
+      navigationBarModeInitProvider,
       noteDisplayModeInitProvider,
       noteHistoryPreferencesInitProvider,
       incomeExpenseColorSchemeInitProvider,
@@ -104,6 +105,32 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BeeDialog), findsNothing);
   }
+
+  testWidgets('窄屏可切换导航栏样式并在重建偏好容器后恢复选择', (t) async {
+    await mount(t, compact: true);
+    final s = l(t);
+    await reveal(t, s.appearanceNavigationBarMode);
+    final selector = find.byType(BeeSegmented<NavigationBarMode>);
+    expect(t.widget<BeeSegmented<NavigationBarMode>>(selector).value,
+        NavigationBarMode.capsule);
+
+    final tiled = find.text(s.appearanceNavigationBarTiled);
+    await t.ensureVisible(tiled);
+    await t.tap(tiled);
+    await t.pumpAndSettle();
+    expect(t.widget<BeeSegmented<NavigationBarMode>>(selector).value,
+        NavigationBarMode.tiled);
+    expect(prefs.getString('navigationBarMode'), 'tiled');
+
+    final reopened = ProviderContainer();
+    addTearDown(reopened.dispose);
+    await reopened.read(navigationBarModeInitProvider.future);
+    expect(reopened.read(navigationBarModeProvider), NavigationBarMode.tiled);
+
+    await t.tap(find.text(s.appearanceNavigationBarCapsule));
+    await t.pumpAndSettle();
+    expect(prefs.getString('navigationBarMode'), 'capsule');
+  });
 
   testWidgets('原设置与新增材质入口保持四组、紧凑间距和即时偏好', (t) async {
     await mount(t);
@@ -232,10 +259,10 @@ void main() {
           await t.tap(target);
           await t.pump();
           for (var frame = 0; frame < 19; frame++) {
-            motion.add((t.widget<CustomPaint>(painter).painter!
-                    as ToggleablePainter)
-                .position
-                .value);
+            motion.add(
+                (t.widget<CustomPaint>(painter).painter! as ToggleablePainter)
+                    .position
+                    .value);
             expect(t.getCenter(control), center, reason: '$label frame $frame');
             await t.pump(const Duration(milliseconds: 16));
           }

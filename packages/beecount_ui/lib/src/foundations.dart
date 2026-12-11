@@ -218,10 +218,11 @@ class BeeField extends StatelessWidget {
 }
 
 class BeeSegment<T> {
-  const BeeSegment(this.value, this.label, {this.enabled = true});
+  const BeeSegment(this.value, this.label, {this.enabled = true, this.icon});
   final bool enabled;
   final T value;
   final String label;
+  final IconData? icon;
 }
 
 class BeeSegmented<T> extends StatelessWidget {
@@ -231,6 +232,7 @@ class BeeSegmented<T> extends StatelessWidget {
       required this.value,
       required this.onChanged,
       this.dense = false,
+      this.pill = false,
       this.scrollController});
   final List<BeeSegment<T>> items;
   final T value;
@@ -238,12 +240,15 @@ class BeeSegmented<T> extends StatelessWidget {
 
   /// Compact editor toolbars keep the same selection style in a 42px track.
   final bool dense;
+  final bool pill;
   final ScrollController? scrollController;
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, bounds) {
         final style =
             Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13);
+        final segmentRadius = BorderRadius.circular(pill ? 100 : 9);
+        final horizontalPadding = pill ? 8.0 : 12.0;
         double widest = 0;
         for (final item in items) {
           final painter = TextPainter(
@@ -251,56 +256,69 @@ class BeeSegmented<T> extends StatelessWidget {
               textDirection: Directionality.of(context),
               textScaler: MediaQuery.textScalerOf(context))
             ..layout();
-          if (painter.width > widest) widest = painter.width;
+          final width = painter.width + (item.icon != null ? 19 : 0);
+          if (width > widest) widest = width;
           painter.dispose();
         }
         final equal = bounds.hasBoundedWidth &&
-            (widest + 24) * items.length + 8 <= bounds.maxWidth;
+            (widest + 2 * horizontalPadding) * items.length + 8 <=
+                bounds.maxWidth;
         Widget segment(BeeSegment<T> item) {
           final enabled = onChanged != null && item.enabled;
+          final selected = item.value == value;
+          final theme = Theme.of(context);
+          final caption = Text(item.label,
+              style: dense
+                  ? style.copyWith(
+                      fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                      color: selected
+                          ? theme.colorScheme.onSurface
+                          : theme.hintColor)
+                  : style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis);
+          final icon = item.icon;
+          final content = icon == null
+              ? caption
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon,
+                        size: 15,
+                        color: selected
+                            ? theme.colorScheme.primary
+                            : theme.hintColor),
+                    const SizedBox(width: 4),
+                    Flexible(child: caption),
+                  ],
+                );
           return Semantics(
-              selected: item.value == value,
+              selected: selected,
               enabled: enabled,
               inMutuallyExclusiveGroup: true,
               child: Opacity(
                   opacity: enabled ? 1 : .45,
                   child: Material(
-                      color: item.value == value
+                      color: selected
                           ? BeeCardTheme.of(context).surface
                           : Colors.transparent,
-                      elevation: dense && item.value == value ? 1 : 0,
+                      elevation: dense && selected ? 1 : 0,
                       shadowColor: Colors.black12,
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: segmentRadius,
                       child: InkWell(
                           splashFactory: NoSplash.splashFactory,
                           highlightColor: Colors.transparent,
                           onTap: enabled ? () => onChanged!(item.value) : null,
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: segmentRadius,
                           child: ConstrainedBox(
                               constraints:
                                   BoxConstraints(minHeight: dense ? 34 : 44),
                               child: Center(
                                   child: Padding(
                                       padding: EdgeInsets.symmetric(
-                                          horizontal: 12,
+                                          horizontal: horizontalPadding,
                                           vertical: dense ? 0 : 8),
-                                      child: Text(item.label,
-                                          style: dense
-                                              ? style.copyWith(
-                                                  fontWeight:
-                                                      item.value == value
-                                                          ? FontWeight.w500
-                                                          : FontWeight.w400,
-                                                  color: item.value == value
-                                                      ? Theme.of(context)
-                                                          .colorScheme
-                                                          .onSurface
-                                                      : Theme.of(context)
-                                                          .hintColor)
-                                              : style,
-                                          maxLines: 1,
-                                          overflow:
-                                              TextOverflow.ellipsis))))))));
+                                      child: content)))))));
         }
 
         final row = Row(
@@ -318,7 +336,7 @@ class BeeSegmented<T> extends StatelessWidget {
         return DecoratedBox(
             decoration: BoxDecoration(
                 color: BeeCardTheme.of(context).soft,
-                borderRadius: BorderRadius.circular(13)),
+                borderRadius: BorderRadius.circular(pill ? 100 : 13)),
             child: Padding(
                 padding: const EdgeInsets.all(4),
                 child: equal

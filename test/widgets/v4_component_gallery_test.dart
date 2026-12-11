@@ -1139,6 +1139,67 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+  testWidgets('右下角扇形菜单对齐记账键，三个入口在同一段弧上', (tester) async {
+    const origin = Offset(278, 516);
+    final selected = <String>[];
+    var dismissed = 0;
+    await open(
+      tester,
+      BeeQuickAddFan(
+        origin: origin,
+        placement: BeeQuickAddFanPlacement.bottomRight,
+        closeSize: 56,
+        title: '快捷记账',
+        hint: '长按后滑向目标，松手进入',
+        cancelLabel: '关闭',
+        actions: const [
+          BeeAction(id: 'camera', label: '拍照', icon: BeeLineIcon('Camera')),
+          BeeAction(id: 'gallery', label: '相册', icon: BeeLineIcon('Images')),
+          BeeAction(id: 'voice', label: '语音', icon: BeeLineIcon('Mic')),
+        ],
+        onSelected: selected.add,
+        onDismiss: () => dismissed++,
+      ),
+      size: const Size(320, 568),
+    );
+    final fan = tester.widget<BeeQuickAddFan>(find.byType(BeeQuickAddFan));
+    final close = find.byKey(const ValueKey('quick-fan-dismiss'));
+    expect(tester.getRect(close),
+        Rect.fromCenter(center: origin, width: 56, height: 56));
+    var previous = const Offset(0, 568);
+    for (var i = 0; i < fan.actions.length; i++) {
+      final action = fan.actions[i];
+      final button = find.byKey(ValueKey('quick-fan-${action.id}'));
+      final center = fan.actionCenter(i);
+      final rect = tester.getRect(button);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(320));
+      expect(rect.top, closeTo(center.dy - BeeQuickAddFan.actionRadius, .01));
+      expect(rect.center.dx, closeTo(center.dx, .01));
+      expect((center - origin).distance, closeTo(128, .02));
+      expect(center.dx, inExclusiveRange(previous.dx, origin.dx));
+      expect(center.dy, lessThan(previous.dy));
+      final label = find.text(action.label);
+      final labelRect = tester.getRect(label);
+      expect(labelRect.left, greaterThanOrEqualTo(0));
+      expect(labelRect.right, lessThanOrEqualTo(320));
+      expect(labelRect.bottom, lessThan(center.dy));
+      if (i < 2) {
+        expect(labelRect.right, lessThan(center.dx));
+      } else {
+        expect(labelRect.bottom, lessThan(rect.top));
+      }
+      await tester.tapAt(center);
+      previous = center;
+    }
+    expect(selected, ['camera', 'gallery', 'voice']);
+    await tester.tap(find.text('相册'));
+    expect(selected.last, 'gallery');
+    expect(selected.length, 4);
+    await tester.tap(close);
+    expect(dismissed, 1);
+  });
+
   for (final dark in [false, true]) {
     testWidgets('扇形菜单与冻结HTML尺寸一致，独立标签和禁用回调 ${dark ? '小屏深色大字' : '标准屏'}',
         (tester) async {

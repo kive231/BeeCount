@@ -2594,6 +2594,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appearanceShowSettingDetails => 'Show Setting Details';
 
   @override
+  String get appearanceNavigationBarMode => 'Navigation Bar Style';
+
+  @override
+  String get appearanceNavigationBarTiled => 'Tiled';
+
+  @override
+  String get appearanceNavigationBarCapsule => 'Capsule';
+
+  @override
   String get appearanceShowTransactionTime => '거래 시간 표시';
 
   @override

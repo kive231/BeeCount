@@ -2,6 +2,8 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/shared/navigation/ledger_tab_bar.dart';
 import 'package:beecount/pages/shared/navigation/ledger_tab_pages.dart';
 import 'package:beecount/providers/theme_providers.dart';
+import 'package:beecount/theme.dart';
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +21,8 @@ void main() {
     GestureLongPressStartCallback? onRecordHold,
     double safeArea = 0,
     Locale locale = const Locale('zh'),
+    Brightness brightness = Brightness.light,
+    Color primaryColor = Colors.blue,
   }) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);
@@ -35,6 +39,9 @@ void main() {
     ];
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
+        theme: brightness == Brightness.dark
+            ? applyBeeCardTheme(BeeTheme.darkTheme())
+            : null,
         locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -55,8 +62,8 @@ void main() {
                 ),
                 bottomNavigationBar: LedgerTabBar(
                   currentIndex: value,
-                  primaryColor: Colors.blue,
-                  isDark: false,
+                  primaryColor: primaryColor,
+                  isDark: brightness == Brightness.dark,
                   bottomPadding: safeArea,
                   l10n: AppLocalizations.of(context),
                   onTabTap: (tab) => index.value = tab,
@@ -86,11 +93,13 @@ void main() {
   double labelOpacity(WidgetTester t, int index) =>
       t.widget<Opacity>(inTab(index, Opacity).first).opacity;
 
-  double highlightOpacity(WidgetTester t, int index) =>
+  Color highlightColor(WidgetTester t, int index) =>
       (t.widget<DecoratedBox>(inTab(index, DecoratedBox).first).decoration
               as BoxDecoration)
-          .color!
-          .a;
+          .color!;
+
+  double highlightOpacity(WidgetTester t, int index) =>
+      highlightColor(t, index).a;
 
   double pressScale(WidgetTester t, int index) =>
       t.widget<Transform>(inTab(index, Transform).first).transform.entry(0, 0);
@@ -244,6 +253,43 @@ void main() {
     await t.longPress(record);
     expect(holds, 1);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('深色胶囊选中图标和文字可辨识，高亮随选中项切换', (t) async {
+    final index = ValueNotifier(0);
+    addTearDown(index.dispose);
+    await mount(t, index,
+        brightness: Brightness.dark, primaryColor: const Color(0xff1565c0));
+
+    final capsule = t.widget<DecoratedBox>(
+        find.byKey(const ValueKey('ledger-navigation-capsule')));
+    final surface =
+        (capsule.decoration as BoxDecoration).color!.withValues(alpha: 1);
+    void expectSelected(int tabIndex) {
+      final fill = highlightColor(t, tabIndex);
+      final icon = t.widget<Icon>(inTab(tabIndex, Icon));
+      final label = t.widget<Text>(inTab(tabIndex, Text));
+      expect(fill.a, 1);
+      expect(fill.computeLuminance() - surface.computeLuminance(),
+          greaterThan(.02));
+      expect(icon.color, label.style!.color);
+      expect(
+          (icon.color!.computeLuminance() + .05) /
+              (fill.computeLuminance() + .05),
+          greaterThanOrEqualTo(4.5));
+    }
+
+    expectSelected(0);
+    await t.tap(tab(2));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 80));
+    expect(highlightOpacity(t, 0), inExclusiveRange(0, 1));
+    expect(highlightOpacity(t, 2), inExclusiveRange(0, 1));
+    expect(highlightOpacity(t, 1), 0);
+    await t.pumpAndSettle();
+    expectSelected(2);
+    expect(t.widget<Icon>(inTab(0, Icon)).color, Colors.white70);
+    expect(highlightOpacity(t, 0), 0);
   });
 
   testWidgets('连续点击从当前帧改向，导航宽度守恒', (t) async {

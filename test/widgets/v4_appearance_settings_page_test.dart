@@ -6,7 +6,6 @@ import 'package:beecount/pages/settings/appearance/skin_editor.dart';
 import 'package:beecount/pages/settings/appearance_settings_page.dart';
 import 'package:beecount/pages/settings/smart_billing/bindings/smart_billing_entries.dart';
 import 'package:beecount/pages/settings/smart_billing_page.dart';
-import 'package:beecount/providers/smart_billing_providers.dart';
 import 'package:beecount/pages/settings/language_settings_page.dart';
 import 'package:beecount/pages/settings/font_settings_page.dart';
 import 'package:beecount/pages/settings/personalize_page.dart';
@@ -278,7 +277,10 @@ void main() {
     final labels =
         AppLocalizations.of(t.element(find.byType(SmartBillingPage)));
     final baseline = await sample(labels.smartBillingAutoTags);
+    await prefs.setBool('v4_home_show_brand', false);
     await mount(t);
+    expect(await sample(labels.v4HomeBrandShow), baseline);
+    expect(prefs.getBool('v4_home_show_brand'), isFalse);
     expect(await sample(labels.appearanceShowTransactionTime), baseline);
     expect(await sample(labels.appearanceShowSettingDetails), baseline);
   });

@@ -1,8 +1,5 @@
 import '../shared/scaffold/widgets/page_scaffold.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
-import '../../dev/component_gallery/component_gallery_page.dart';
 import 'home/widgets/home_reminders.dart';
-import 'home/widgets/home_overview.dart';
 import 'home/widgets/home_journal.dart';
 import 'home/bindings/home_transaction_feed.dart';
 import 'package:flutter/material.dart';
@@ -202,39 +199,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                 showAll: showAll)));
   }
 
-  void _openHomeTool(String value) {
-    final month = ref.read(selectedMonthProvider);
-    switch (value) {
-      case 'calendar':
-        Navigator.push(
-            context, MaterialPageRoute(builder: (_) => const CalendarPage()));
-      case 'annual':
-        Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (_) =>
-                    AnnualReportPage(initialYear: DateTime.now().year)));
-      case 'share':
-        SharePosterService.showPosterCarouselPreview(context,
-            year: month.year, month: month.month);
-      case 'ledgers':
-        Navigator.push(
-            context, MaterialPageRoute(builder: (_) => const LedgersPageNew()));
-      case 'components':
-        if (kDebugMode) {
-          Navigator.push(context,
-              MaterialPageRoute(builder: (_) => const ComponentGalleryPage()));
-        }
-      case 'theme':
-        if (kDebugMode) {
-          final current = ref.read(themeModeProvider);
-          ref.read(themeModeProvider.notifier).state =
-              current == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-        }
-      case 'brand':
-        unawaited(
-            setHomeBrandVisible(ref, !ref.read(homeBrandVisibleProvider)));
-    }
+  void _openCalendar() {
+    Navigator.push(
+        context, MaterialPageRoute(builder: (_) => const CalendarPage()));
   }
 
   @override
@@ -289,7 +256,6 @@ class _HomePageState extends ConsumerState<HomePage> {
             onMonth: _handleDateSelection,
             onAI: _openAIChat,
             onSearch: _openJournalSearch,
-            onTool: _openHomeTool,
             onLedger: () {
               final ledger = ref.read(currentLedgerProvider).valueOrNull;
               if (ledger == null) {
@@ -311,8 +277,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                 context,
                 MaterialPageRoute(
                     builder: (_) => AnnualReportPage(initialYear: year))),
-            onBudget: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const BudgetPage())),
+            onBudget: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const BudgetPage())),
             onCloudVersion: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -321,7 +287,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         journal: HomeJournalFrame(
             key: _journalFrameKey,
             onAllTransactions: () => _openJournalSearch(showAll: true),
-            onCalendar: () => _openHomeTool('calendar'),
+            onCalendar: _openCalendar,
             onFilter: () => _openJournalSearch(filters: true),
             onBatch: () => _openJournalSearch(batch: true),
             child: HomeTransactionFeed(

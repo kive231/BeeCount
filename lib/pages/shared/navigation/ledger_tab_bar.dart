@@ -111,6 +111,13 @@ class LedgerTabBar extends ConsumerWidget {
       );
     }
 
+    final selectedColor = isDark
+        ? Color.lerp(primaryColor, colors.onSurface, .65)!
+        : primaryColor;
+    final highlightColor = isDark
+        ? Color.alphaBlend(selectedColor.withValues(alpha: .14), cards.overlay)
+        : cards.overlay;
+
     return SizedBox(
       height: barHeight + inset,
       child: LayoutBuilder(builder: (context, constraints) {
@@ -144,10 +151,11 @@ class LedgerTabBar extends ConsumerWidget {
                           labels: labels,
                           icons: [
                             for (var i = 0; i < labels.length; i++)
-                              _tabIcon(i, avatarPath, inactiveColor),
+                              _tabIcon(
+                                  i, avatarPath, selectedColor, inactiveColor),
                           ],
-                          primaryColor: primaryColor,
-                          highlightColor: cards.overlay,
+                          selectedColor: selectedColor,
+                          highlightColor: highlightColor,
                           reduceMotion: reduceMotion,
                           onTabTap: onTabTap,
                         ),
@@ -165,8 +173,11 @@ class LedgerTabBar extends ConsumerWidget {
     );
   }
 
-  Widget _tabIcon(int index, String? avatarPath, Color inactiveColor) {
-    if (index == 3) return _avatarIcon(avatarPath, inactiveColor);
+  Widget _tabIcon(
+      int index, String? avatarPath, Color selectedColor, Color inactiveColor) {
+    if (index == 3) {
+      return _avatarIcon(avatarPath, selectedColor, inactiveColor);
+    }
     const icons = [
       (Icons.receipt_long_outlined, Icons.receipt_long),
       (Icons.pie_chart_outline_rounded, Icons.pie_chart_rounded),
@@ -174,7 +185,7 @@ class LedgerTabBar extends ConsumerWidget {
     ];
     final selected = index == currentIndex;
     return Icon(selected ? icons[index].$2 : icons[index].$1,
-        color: selected ? primaryColor : inactiveColor, size: 22);
+        color: selected ? selectedColor : inactiveColor, size: 22);
   }
 
   Widget _buildTiledBar({
@@ -222,7 +233,7 @@ class LedgerTabBar extends ConsumerWidget {
                 padding: EdgeInsets.symmetric(
                     horizontal: l10n.localeName == 'ru' ? 4 : 18, vertical: 6),
                 child: itemContents(
-                  _tabIcon(index, avatarPath, inactiveColor),
+                  _tabIcon(index, avatarPath, primaryColor, inactiveColor),
                   labels[index],
                   selected: index == currentIndex,
                 ),
@@ -318,7 +329,8 @@ class LedgerTabBar extends ConsumerWidget {
     );
   }
 
-  Widget _avatarIcon(String? avatarPath, Color inactiveColor) {
+  Widget _avatarIcon(
+      String? avatarPath, Color selectedColor, Color inactiveColor) {
     final selected = currentIndex == 3;
     final icon = avatarPath != null
         ? Container(
@@ -326,8 +338,9 @@ class LedgerTabBar extends ConsumerWidget {
             height: 24,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border:
-                  selected ? Border.all(color: primaryColor, width: 1.5) : null,
+              border: selected
+                  ? Border.all(color: selectedColor, width: 1.5)
+                  : null,
               image: DecorationImage(
                 image: FileImage(File(avatarPath)),
                 fit: BoxFit.cover,
@@ -336,7 +349,7 @@ class LedgerTabBar extends ConsumerWidget {
           )
         : Icon(
             selected ? Icons.person_rounded : Icons.person_outline_rounded,
-            color: selected ? primaryColor : inactiveColor,
+            color: selected ? selectedColor : inactiveColor,
             size: 24,
           );
     return FeatureDot(
@@ -358,7 +371,7 @@ class _CapsuleTabs extends StatefulWidget {
     required this.currentIndex,
     required this.labels,
     required this.icons,
-    required this.primaryColor,
+    required this.selectedColor,
     required this.highlightColor,
     required this.reduceMotion,
     this.onTabTap,
@@ -369,7 +382,7 @@ class _CapsuleTabs extends StatefulWidget {
   final int currentIndex;
   final List<String> labels;
   final List<Widget> icons;
-  final Color primaryColor;
+  final Color selectedColor;
   final Color highlightColor;
   final bool reduceMotion;
   final ValueChanged<int>? onTabTap;
@@ -503,7 +516,7 @@ class _CapsuleTabsState extends State<_CapsuleTabs>
                           textScaler: TextScaler.noScaling,
                           style: TextStyle(
                             fontSize: 12,
-                            color: widget.primaryColor,
+                            color: widget.selectedColor,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

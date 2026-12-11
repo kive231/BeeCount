@@ -18,14 +18,10 @@ final homeBrandPreferenceInitProvider = FutureProvider<void>((ref) async {
   final prefs = await SharedPreferences.getInstance();
   ref.read(homeBrandVisibleProvider.notifier).state =
       prefs.getBool('v4_home_show_brand') ?? true;
+  ref.listen<bool>(homeBrandVisibleProvider, (_, visible) async {
+    await prefs.setBool('v4_home_show_brand', visible);
+  });
 });
-Future<void> setHomeBrandVisible(WidgetRef ref, bool value) async {
-  await ref.read(homeBrandPreferenceInitProvider.future);
-  if (!ref.context.mounted) return;
-  ref.read(homeBrandVisibleProvider.notifier).state = value;
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setBool('v4_home_show_brand', value);
-}
 
 /// Real monthly totals and cached reload values remain in the App adapter.
 class HomeOverview extends ConsumerWidget {

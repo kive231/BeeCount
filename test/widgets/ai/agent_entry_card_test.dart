@@ -58,8 +58,7 @@ void main() {
                         onMonth: () {},
                         onLedger: () {},
                         onAI: onTap,
-                        onSearch: () {},
-                        onTool: (_) {}))))));
+                        onSearch: () {}))))));
     await tester.pumpAndSettle();
   }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,9 @@ import '../../providers/feature_highlight_providers.dart';
 import 'appearance/bindings/appearance_dialogs.dart';
 import 'appearance/skin_editor.dart';
 import '../../skins/premium_skins.dart';
+import '../main/home/widgets/home_overview.dart'
+    show homeBrandPreferenceInitProvider, homeBrandVisibleProvider;
+import '../shared/branding/bee_artwork.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../../styles/header_skins.dart' show headerSkinById;
 import '../../utils/currencies.dart';
@@ -48,6 +52,78 @@ class _AppearanceSettingsPageState
     super.dispose();
   }
 
+  String _summaryStyleLabel(AppLocalizations l, BeeHomeSummaryStyle style) =>
+      switch (style) {
+        BeeHomeSummaryStyle.full => l.v4HomeSummaryFull,
+        BeeHomeSummaryStyle.compact => l.v4HomeSummaryCompact,
+        BeeHomeSummaryStyle.sliding => l.v4HomeSummarySliding,
+      };
+
+  Future<void> _chooseSummaryStyle() async {
+    final l = AppLocalizations.of(context);
+    final current = ref.read(homeSummaryStyleProvider);
+    final options = [
+      (
+        BeeHomeSummaryStyle.full,
+        l.v4HomeSummaryFullDescription,
+        'PanelsTopLeft'
+      ),
+      (
+        BeeHomeSummaryStyle.compact,
+        l.v4HomeSummaryCompactDescription,
+        'ChartPie'
+      ),
+      (
+        BeeHomeSummaryStyle.sliding,
+        l.v4HomeSummarySlidingDescription,
+        'Ellipsis'
+      ),
+    ];
+    final selected = await showBeeSheet<BeeHomeSummaryStyle>(context,
+        title: l.v4HomeSummaryStyle, child: Builder(builder: (sheetContext) {
+      final theme = Theme.of(sheetContext);
+      final accent = theme.colorScheme.primary;
+      final surfaces = BeeCardTheme.of(sheetContext);
+      return ListView.separated(
+          padding: EdgeInsets.zero,
+          shrinkWrap: true,
+          separatorBuilder: (_, __) => const SizedBox(height: 4),
+          itemCount: options.length,
+          itemBuilder: (_, index) {
+            final (style, description, icon) = options[index];
+            final active = style == current;
+            return Material(
+                borderRadius: BorderRadius.circular(12),
+                color: active
+                    ? Color.alphaBlend(
+                        accent.withValues(alpha: .14), surfaces.overlay)
+                    : Colors.transparent,
+                child: BeeMenuRow(
+                    title: l
+                        .v4HomeSummaryStyleOption(_summaryStyleLabel(l, style)),
+                    subtitle: description,
+                    selected: active,
+                    leading: Container(
+                        height: 32,
+                        decoration: BoxDecoration(
+                            color: active ? surfaces.overlay : surfaces.soft,
+                            borderRadius: BorderRadius.circular(9)),
+                        child: Center(child: BeeLineIcon(icon, size: 17))),
+                    trailing: active
+                        ? CircleAvatar(
+                            radius: 10,
+                            backgroundColor: accent,
+                            child: BeeLineIcon('Check',
+                                size: 14, color: theme.colorScheme.onPrimary))
+                        : BeeLineIcon('Circle',
+                            size: 20, color: theme.dividerColor),
+                    onTap: () => Navigator.of(sheetContext).pop(style)));
+          });
+    }));
+    if (selected == null || selected == current || !context.mounted) return;
+    await setHomeSummaryStyle(ref, selected);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
@@ -56,6 +132,9 @@ class _AppearanceSettingsPageState
         skinId = ref.watch(headerSkinProvider);
     final showDetails = ref.watch(showSettingDetailsProvider);
     final navigationMode = ref.watch(navigationBarModeProvider);
+    ref.watch(homeSummaryPreferenceInitProvider);
+    ref.watch(homeBrandPreferenceInitProvider);
+    final summaryStyle = ref.watch(homeSummaryStyleProvider);
     final paid = ref.watch(premiumSkinsProvider);
     final paidSkin = paid.selectedSkin;
     final currentSkin = activeSkinId(skinId, paid);
@@ -172,6 +251,27 @@ class _AppearanceSettingsPageState
                         editingActive: true)),
               entry('Maximize', l.mineDisplayScale, l.mineDisplayScaleSubtitle,
                   () => open(const FontSettingsPage())),
+            ]),
+            const SizedBox(height: 16),
+            group([
+              BeeMenuRow(
+                title: l.v4HomeSummaryStyle,
+                leading: const BeeLineIcon('PanelsTopLeft'),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_summaryStyleLabel(l, summaryStyle),
+                      style: TextStyle(
+                          fontSize: 11, color: Theme.of(context).hintColor)),
+                  const SizedBox(width: 6),
+                  const BeeLineIcon('ChevronRight', size: 16),
+                ]),
+                onTap: _chooseSummaryStyle,
+              ),
+              _AppearancePreferenceToggle(
+                title: l.v4HomeBrandShow,
+                leading: BeeIcon(
+                    size: 18, color: Theme.of(context).colorScheme.primary),
+                preference: homeBrandVisibleProvider,
+              ),
             ]),
             const SizedBox(height: 16),
             group([
